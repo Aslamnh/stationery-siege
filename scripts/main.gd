@@ -343,17 +343,17 @@ func _process(delta: float) -> void:
 		item.update_defense(delta, has_enemy)
 
 	# Update enemies
-	var enemies_copy := _enemies.duplicate()
-	for e in enemies_copy:
+	var enemies_copy: Array[Enemy] = _enemies.duplicate()
+	for e: Enemy in enemies_copy:
 		if not is_instance_valid(e):
 			continue
 		var blocking: Array = []
 		var traps: Array = []
-		var er := e.get_hit_rect()
-		for item in _grid_items.values():
+		var er: Rect2 = e.get_hit_rect()
+		for item: DefenseItem in _grid_items.values():
 			if not e.occupies_lane(item.grid_pos.y):
 				continue
-			var ir := Rect2(item.position - Vector2(6, 6), Vector2(12, 12))
+			var ir: Rect2 = Rect2(item.position - Vector2(6, 6), Vector2(12, 12))
 			if er.intersects(ir):
 				if item.is_floor_trap():
 					traps.append(item)
