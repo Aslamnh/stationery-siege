@@ -48,79 +48,98 @@ func _ready() -> void:
 	_refresh_hud()
 
 func _build_ui() -> void:
-	var canvas := CanvasLayer.new()
-	add_child(canvas)
+	var canvas: Node = get_node_or_null("../../../UILayer")
+	if canvas == null:
+		canvas = CanvasLayer.new()
+		add_child(canvas)
 
-	# Top HUD bar
+	var ui_root := Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font := load("res://assets/fonts/monogram-extended.ttf") as FontFile
+	if font != null:
+		font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		var theme := Theme.new()
+		theme.default_font = font
+		theme.default_font_size = 32
+		ui_root.theme = theme
+	canvas.add_child(ui_root)
+
+	# Top HUD bar (960x640 UI resolution)
 	var top_bg := ColorRect.new()
-	top_bg.color = Color(0.08, 0.1, 0.14, 0.72)
+	top_bg.color = Color(0.08, 0.1, 0.14, 0.78)
 	top_bg.position = Vector2(0, 0)
-	top_bg.size = Vector2(GameData.VIEWPORT_W, 11)
-	canvas.add_child(top_bg)
+	top_bg.size = Vector2(960, 40)
+	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(top_bg)
 
 	_hud_label = Label.new()
-	_hud_label.position = Vector2(3, 1)
-	_hud_label.add_theme_font_size_override("font_size", 6)
-	canvas.add_child(_hud_label)
+	_hud_label.position = Vector2(14, 4)
+	_hud_label.add_theme_font_size_override("font_size", 32)
+	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(_hud_label)
 
 	_start_btn = Button.new()
 	_start_btn.text = "START"
-	_start_btn.position = Vector2(158, 1)
-	_start_btn.size = Vector2(32, 9)
-	_start_btn.add_theme_font_size_override("font_size", 5)
+	_start_btn.position = Vector2(820, 4)
+	_start_btn.size = Vector2(126, 32)
+	_start_btn.add_theme_font_size_override("font_size", 32)
 	_start_btn.focus_mode = Control.FOCUS_NONE
-	_start_btn.pivot_offset = Vector2(16, 4.5)
+	_start_btn.pivot_offset = Vector2(63, 16)
 	_start_btn.pressed.connect(_start_wave)
 	_start_btn.mouse_entered.connect(func() -> void: _start_btn.scale = Vector2(1.06, 1.06))
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
-	canvas.add_child(_start_btn)
+	ui_root.add_child(_start_btn)
 
 	# Bottom Slot Bar
 	var bot_bg := ColorRect.new()
-	bot_bg.color = Color(0.08, 0.1, 0.14, 0.72)
-	bot_bg.position = Vector2(0, GameData.VIEWPORT_H - 10)
-	bot_bg.size = Vector2(GameData.VIEWPORT_W, 10)
-	canvas.add_child(bot_bg)
+	bot_bg.color = Color(0.08, 0.1, 0.14, 0.78)
+	bot_bg.position = Vector2(0, 604)
+	bot_bg.size = Vector2(960, 36)
+	bot_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(bot_bg)
 
 	_slot_bar_label = Label.new()
-	_slot_bar_label.position = Vector2(3, GameData.VIEWPORT_H - 9)
-	_slot_bar_label.add_theme_font_size_override("font_size", 5)
-	canvas.add_child(_slot_bar_label)
+	_slot_bar_label.position = Vector2(14, 606)
+	_slot_bar_label.add_theme_font_size_override("font_size", 32)
+	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(_slot_bar_label)
 
 	# Shop UI
 	_shop_ui = ShopUI.new()
 	_shop_ui.upgrade_requested.connect(_on_upgrade_requested)
 	_shop_ui.closed.connect(_close_shop)
-	canvas.add_child(_shop_ui)
+	ui_root.add_child(_shop_ui)
 
 	# Game Over overlay
 	_game_over_panel = Control.new()
 	_game_over_panel.visible = false
 	_game_over_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	canvas.add_child(_game_over_panel)
+	ui_root.add_child(_game_over_panel)
 
 	var go_bg := ColorRect.new()
-	go_bg.color = Color(0, 0, 0, 0.7)
+	go_bg.color = Color(0, 0, 0, 0.72)
 	go_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_game_over_panel.add_child(go_bg)
 
 	_game_over_label = Label.new()
-	_game_over_label.position = Vector2(46, 42)
-	_game_over_label.size = Vector2(100, 24)
+	_game_over_label.position = Vector2(230, 190)
+	_game_over_label.size = Vector2(500, 120)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_game_over_label.add_theme_font_size_override("font_size", 7)
+	_game_over_label.add_theme_font_size_override("font_size", 48)
 	_game_over_panel.add_child(_game_over_label)
 
 	var restart_btn := Button.new()
 	restart_btn.text = "RESTART"
-	restart_btn.position = Vector2(72, 70)
-	restart_btn.size = Vector2(48, 12)
-	restart_btn.add_theme_font_size_override("font_size", 6)
+	restart_btn.position = Vector2(380, 340)
+	restart_btn.size = Vector2(200, 52)
+	restart_btn.add_theme_font_size_override("font_size", 32)
 	restart_btn.focus_mode = Control.FOCUS_NONE
 	restart_btn.pressed.connect(_restart_game)
 	_game_over_panel.add_child(restart_btn)
 
-func _unhandled_input(event: InputEvent) -> void:
+func handle_game_input(event: InputEvent) -> void:
 	if phase == Phase.GAME_OVER:
 		return
 
