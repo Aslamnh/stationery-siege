@@ -1,0 +1,163 @@
+class_name DefenseItem
+extends Node2D
+
+signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float)
+signal destroyed(item: DefenseItem)
+
+var type: int = GameData.DefenseType.RAPID
+var grid_pos: Vector2i = Vector2i.ZERO
+var level: int = 0
+var hp: float = 45.0
+var max_hp: float = 45.0
+
+var _fire_timer: float = 0.0
+var _crank_angle: float = 0.0
+var _squash_scale: Vector2 = Vector2.ONE
+var _hit_flash: float = 0.0
+var _windup_active: bool = false
+var _windup_timer: float = 0.0
+
+func setup(p_type: int, p_grid_pos: Vector2i, p_level: int) -> void:
+	type = p_type
+	grid_pos = p_grid_pos
+	position = GameData.tile_to_world_center(p_grid_pos.x, p_grid_pos.y)
+	level = p_level
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	max_hp = float(def["hp"]) * (1.0 + 0.18 * level)
+	hp = max_hp
+	if type == GameData.DefenseType.TRAP:
+		z_index = -1
+
+func is_floor_trap() -> bool:
+	return type == GameData.DefenseType.TRAP
+
+func apply_upgrade_level(new_level: int) -> void:
+	var old_max := max_hp
+	level = new_level
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	max_hp = float(def["hp"]) * (1.0 + 0.18 * level)
+	hp = minf(max_hp, hp + (max_hp - old_max))
+
+func get_damage() -> float:
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	return float(def.get("damage", 0.0)) * (1.0 + 0.22 * level)
+
+func get_fire_rate() -> float:
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	return float(def.get("fire_rate", 0.0)) * (1.0 + 0.06 * level)
+
+func take_damage(amount: float) -> void:
+	hp -= amount
+	_hit_flash = 0.1
+	if hp <= 0.0:
+		hp = 0.0
+		destroyed.emit(self)
+
+func update_defense(delta: float, has_enemy_in_lane: bool) -> void:
+	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_squash_scale = _squash_scale.lerp(Vector2.ONE, clampf(delta * 10.0, 0.0, 1.0))
+
+	if type == GameData.DefenseType.BARRIER or type == GameData.DefenseType.TRAP:
+		queue_redraw()
+		return
+
+	if has_enemy_in_lane:
+		if type == GameData.DefenseType.RAPID:
+			_crank_angle += delta * 18.0
+		_fire_timer -= delta
+		if _fire_timer <= 0.0:
+			if type == GameData.DefenseType.HEAVY and not _windup_active:
+				_windup_active = true
+				_windup_timer = 0.14
+				_squash_scale = Vector2(0.75, 1.3)
+			elif type != GameData.DefenseType.HEAVY:
+				_fire_sentry()
+				_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
+	else:
+		_fire_timer = minf(_fire_timer, 0.15)
+		_windup_active = false
+
+	if _windup_active:
+		_windup_timer -= delta
+		if _windup_timer <= 0.0:
+			_windup_active = false
+			_squash_scale = Vector2(1.32, 0.76)
+			_fire_sentry()
+			_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
+
+	queue_redraw()
+
+func _fire_sentry() -> void:
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	var spd := float(def.get("proj_speed", 100.0))
+	var dmg := get_damage()
+	var kb := float(def.get("knockback", 0.0))
+	var proj_kind := Projectile.ProjKind.RAPID_CHIP
+	match type:
+		GameData.DefenseType.RAPID:
+			proj_kind = Projectile.ProjKind.RAPID_CHIP
+		GameData.DefenseType.BALANCED:
+			proj_kind = Projectile.ProjKind.PAPER_PIN
+		GameData.DefenseType.HEAVY:
+			proj_kind = Projectile.ProjKind.CONFETTI_SLUG
+	fired_projectile.emit(proj_kind, position + Vector2(6.0, 0.0), Vector2.RIGHT * spd, dmg, kb)
+
+func _draw() -> void:
+	if not is_floor_trap():
+		draw_set_transform(Vector2(0, 5.5), 0.0, Vector2(1.25, 0.55))
+		draw_circle(Vector2.ZERO, 4.8, Color(0.0, 0.0, 0.0, 0.25))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	draw_set_transform(Vector2.ZERO, 0.0, _squash_scale)
+	var flash := _hit_flash > 0.0
+
+	match type:
+		GameData.DefenseType.RAPID:
+			var body_c := Color.WHITE if flash else Color("#e07a5f")
+			draw_rect(Rect2(-5, -5, 10, 10), body_c)
+			draw_rect(Rect2(3, -2, 3, 4), Color.WHITE if flash else Color("#3d405b"))
+			# Rotating crank
+			var cx := cos(_crank_angle) * 3.5
+			var cy := sin(_crank_angle) * 3.5
+			draw_line(Vector2(-2, 0), Vector2(-2 + cx, cy), Color("#f4f1de"), 1.0)
+			draw_circle(Vector2(-2 + cx, cy), 1.3, Color("#f2cc8f"))
+		GameData.DefenseType.BALANCED:
+			var body_c := Color.WHITE if flash else Color("#3d5a80")
+			draw_rect(Rect2(-5, -4, 9, 8), body_c)
+			draw_rect(Rect2(2, -1.5, 5, 3), Color.WHITE if flash else Color("#98c1d9"))
+			draw_circle(Vector2(-1, 0), 1.8, Color("#e63946"))
+		GameData.DefenseType.HEAVY:
+			var body_c := Color.WHITE if flash else Color("#6d597a")
+			draw_rect(Rect2(-6, -5.5, 11, 11), body_c)
+			draw_rect(Rect2(-4, -3.5, 7, 3), Color.WHITE if flash else Color("#b56576"))
+			draw_rect(Rect2(4, -2.5, 3, 5), Color.WHITE if flash else Color("#e56b6f"))
+		GameData.DefenseType.BARRIER:
+			var ratio := clampf(hp / max_hp, 0.0, 1.0)
+			var h := lerpf(6.0, 12.0, ratio)
+			var base_c := Color("#f4a261").lerp(Color("#9c6644"), 1.0 - ratio)
+			var body_c := Color.WHITE if flash else base_c
+			draw_rect(Rect2(-5, -h * 0.5, 10, h), body_c)
+			draw_rect(Rect2(-5, -h * 0.5, 10, 2.5), Color.WHITE if flash else Color("#e76f51"))
+			if ratio < 0.7:
+				draw_line(Vector2(-3, -2), Vector2(2, 1), Color("#5c3a21"), 1.0)
+			if ratio < 0.4:
+				draw_line(Vector2(2, -3), Vector2(-2, 3), Color("#5c3a21"), 1.0)
+		GameData.DefenseType.TRAP:
+			var ratio := clampf(hp / max_hp, 0.0, 1.0)
+			var c := Color("#90be6d")
+			c.a = lerpf(0.35, 0.9, ratio)
+			if flash:
+				c = Color.WHITE
+			draw_rect(Rect2(-6, -5, 12, 10), c)
+			# Sawtooth / glue dots
+			for sx in [-4, -1, 2, 4]:
+				draw_rect(Rect2(sx, -2, 1.5, 1.5), Color("#f9c74f"))
+				draw_rect(Rect2(sx - 1, 2, 1.5, 1.5), Color("#f9c74f"))
+
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Compact HP bar when damaged
+	if hp < max_hp:
+		var ratio := clampf(hp / max_hp, 0.0, 1.0)
+		draw_rect(Rect2(-5, -7.5, 10, 1.5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(-5, -7.5, 10 * ratio, 1.5), Color("#80ed99") if ratio > 0.4 else Color("#e63946"))

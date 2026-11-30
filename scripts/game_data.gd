@@ -1,0 +1,158 @@
+class_name GameData
+extends RefCounted
+
+const TILE_SIZE: int = 16
+const GRID_COLS: int = 12
+const GRID_ROWS: int = 8
+const VIEWPORT_W: int = 192
+const VIEWPORT_H: int = 128
+
+const BASE_COL: int = 0
+const BUILD_MIN_COL: int = 1
+const BUILD_MAX_COL: int = 7
+const SPAWN_MIN_COL: int = 8
+
+const PREP_DURATION: float = 15.0
+const INITIAL_PAPERCLIPS: int = 60
+const INITIAL_BASE_HP: int = 100
+
+enum DefenseType {
+	RAPID,
+	BALANCED,
+	HEAVY,
+	BARRIER,
+	TRAP,
+}
+
+enum EnemyType {
+	DUST_BUNNY,
+	BINDER,
+	SCISSORS,
+	ERASER_BOSS,
+}
+
+const DEFENSE_ORDER: Array[int] = [
+	DefenseType.RAPID,
+	DefenseType.BALANCED,
+	DefenseType.HEAVY,
+	DefenseType.BARRIER,
+	DefenseType.TRAP,
+]
+
+const DEFENSE_DEFS: Dictionary = {
+	DefenseType.RAPID: {
+		"name": "Sharpener",
+		"short": "RPD",
+		"cost": 15,
+		"upg_base": 12,
+		"hp": 45.0,
+		"fire_rate": 4.2,
+		"damage": 3.5,
+		"proj_speed": 135.0,
+		"color": Color("#e07a5f"),
+	},
+	DefenseType.BALANCED: {
+		"name": "Pin Thrower",
+		"short": "PIN",
+		"cost": 25,
+		"upg_base": 20,
+		"hp": 65.0,
+		"fire_rate": 1.35,
+		"damage": 11.0,
+		"proj_speed": 115.0,
+		"color": Color("#3d5a80"),
+	},
+	DefenseType.HEAVY: {
+		"name": "Hole Punch",
+		"short": "HVY",
+		"cost": 45,
+		"upg_base": 35,
+		"hp": 90.0,
+		"fire_rate": 0.45,
+		"damage": 34.0,
+		"proj_speed": 90.0,
+		"knockback": 10.0,
+		"color": Color("#6d597a"),
+	},
+	DefenseType.BARRIER: {
+		"name": "Eraser Wall",
+		"short": "BLK",
+		"cost": 20,
+		"upg_base": 15,
+		"hp": 200.0,
+		"fire_rate": 0.0,
+		"damage": 0.0,
+		"color": Color("#f4a261"),
+	},
+	DefenseType.TRAP: {
+		"name": "Glue Trap",
+		"short": "TRP",
+		"cost": 18,
+		"upg_base": 14,
+		"hp": 110.0,
+		"fire_rate": 2.0,
+		"damage": 4.5,
+		"slow_factor": 0.45,
+		"color": Color("#90be6d"),
+	},
+}
+
+const ENEMY_DEFS: Dictionary = {
+	EnemyType.DUST_BUNNY: {
+		"name": "Dust Bunny",
+		"hp": 14.0,
+		"speed": 23.0,
+		"reward": 3,
+		"dps": 8.0,
+		"barrier_mult": 1.0,
+		"base_damage": 10,
+		"size": Vector2(8, 8),
+		"lanes": 1,
+		"color": Color("#d8d2c5"),
+	},
+	EnemyType.BINDER: {
+		"name": "Thick Binder",
+		"hp": 85.0,
+		"speed": 8.0,
+		"reward": 10,
+		"dps": 14.0,
+		"barrier_mult": 1.0,
+		"base_damage": 20,
+		"size": Vector2(12, 13),
+		"lanes": 1,
+		"color": Color("#457b9d"),
+	},
+	EnemyType.SCISSORS: {
+		"name": "Open Scissors",
+		"hp": 36.0,
+		"speed": 15.0,
+		"reward": 7,
+		"dps": 14.0,
+		"barrier_mult": 2.6,
+		"base_damage": 15,
+		"size": Vector2(12, 10),
+		"lanes": 1,
+		"color": Color("#adb5bd"),
+	},
+	EnemyType.ERASER_BOSS: {
+		"name": "Board Eraser",
+		"hp": 320.0,
+		"speed": 5.5,
+		"reward": 45,
+		"dps": 28.0,
+		"barrier_mult": 1.4,
+		"base_damage": 40,
+		"size": Vector2(22, 28),
+		"lanes": 2,
+		"color": Color("#8d5b4c"),
+	},
+}
+
+static func upgrade_cost(base_cost: int, level: int) -> int:
+	return int(floor(float(base_cost) * pow(1.25, level)))
+
+static func tile_to_world_center(col: int, row: int) -> Vector2:
+	return Vector2(col * TILE_SIZE + TILE_SIZE * 0.5, row * TILE_SIZE + TILE_SIZE * 0.5)
+
+static func world_to_tile(pos: Vector2) -> Vector2i:
+	return Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
