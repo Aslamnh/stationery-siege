@@ -24,9 +24,11 @@ var _enemies: Array[Enemy] = []
 var _projectiles: Array[Projectile] = []
 var _spawn_queue: Array[int] = []
 var _spawn_timer: float = 0.0
+var _damage_numbers: Array[Dictionary] = []
 
 var _player: Player
 var _particles: ParticleManager
+var _ui_root: Control
 var _shop_ui: ShopUI
 var _hud_label: Label
 var _pause_btn: Button
@@ -63,6 +65,7 @@ func _build_ui() -> void:
 		add_child(canvas)
 
 	var ui_root := Control.new()
+	_ui_root = ui_root
 	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var font := load("res://assets/fonts/monogram-extended.ttf") as FontFile
@@ -365,6 +368,11 @@ func _start_wave() -> void:
 		return
 	phase = Phase.WAVE
 	_start_btn.visible = false
+	for dn in _damage_numbers:
+		var lbl: Label = dn["label"]
+		if is_instance_valid(lbl):
+			lbl.queue_free()
+	_damage_numbers.clear()
 	_spawn_queue.clear()
 
 	var total_count := 5 + wave * 3
@@ -393,8 +401,32 @@ func _spawn_next_enemy() -> void:
 	e.z_index = 3
 	e.died.connect(_on_enemy_died)
 	e.reached_base.connect(_on_enemy_reached_base)
+	e.damaged.connect(_on_enemy_damaged)
 	add_child(e)
 	_enemies.append(e)
+
+func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
+	if not is_instance_valid(_ui_root):
+		return
+	var lbl := Label.new()
+	var rounded := snappedf(amount, 0.1)
+	if is_equal_approx(rounded, roundf(rounded)):
+		lbl.text = "%d" % int(roundf(rounded))
+	else:
+		lbl.text = "%.1f" % rounded
+	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_color_override("font_color", Color("#ffea00") if amount >= 20.0 else Color.WHITE)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.position = world_pos * 5.0 + Vector2(randf_range(-14.0, 14.0), randf_range(-20.0, -8.0))
+	_ui_root.add_child(lbl)
+	_damage_numbers.append({
+		"label": lbl,
+		"vel": Vector2(randf_range(-10.0, 10.0), -38.0),
+		"life": 0.45,
+		"max_life": 0.45,
+	})
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	paperclips += enemy.reward
@@ -426,6 +458,11 @@ func _restart_game() -> void:
 		if is_instance_valid(p):
 			p.queue_free()
 	_projectiles.clear()
+	for dn in _damage_numbers:
+		var lbl: Label = dn["label"]
+		if is_instance_valid(lbl):
+			lbl.queue_free()
+	_damage_numbers.clear()
 	_spawn_queue.clear()
 
 	wave = 1
@@ -447,9 +484,24 @@ func _restart_game() -> void:
 	_refresh_hud()
 
 func _process(delta: float) -> void:
-	if phase == Phase.GAME_OVER or _shop_ui.visible:
+	if phase == Phase.GAME_OVER or _shop_ui.visible or get_tree().paused:
 		queue_redraw()
 		return
+
+	var di := _damage_numbers.size() - 1
+	while di >= 0:
+		var dn: Dictionary = _damage_numbers[di]
+		dn["life"] -= delta
+		var lbl: Label = dn["label"]
+		if dn["life"] <= 0.0 or not is_instance_valid(lbl):
+			if is_instance_valid(lbl):
+				lbl.queue_free()
+			_damage_numbers.remove_at(di)
+		else:
+			lbl.position += dn["vel"] * delta
+			dn["vel"].y *= pow(0.25, delta)
+			lbl.modulate.a = clampf(dn["life"] / dn["max_life"], 0.0, 1.0)
+		di -= 1
 
 	if phase == Phase.PREP:
 		prep_timer -= delta

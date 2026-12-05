@@ -3,6 +3,7 @@ extends Node2D
 
 signal died(enemy: Enemy)
 signal reached_base(enemy: Enemy, base_damage: int)
+signal damaged(world_pos: Vector2, amount: float)
 
 var type: int = GameData.EnemyType.DUST_BUNNY
 var hp: float = 14.0
@@ -57,6 +58,7 @@ func take_damage(amount: float, knockback: float = 0.0) -> void:
 	hp -= amount
 	_hit_flash = 0.1
 	_hit_scale = Vector2(1.24, 0.8)
+	damaged.emit(position, amount)
 	if knockback > 0.0:
 		position.x = minf(position.x + knockback, float(GameData.VIEWPORT_W) + 8.0)
 	if hp <= 0.0:
