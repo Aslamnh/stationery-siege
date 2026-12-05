@@ -31,14 +31,16 @@ func setup(p_type: int, p_lane: int, wave_num: int) -> void:
 	lane_count = int(def["lanes"])
 	lane_start = clampi(p_lane, 0, GameData.GRID_ROWS - lane_count)
 
-	# Gentle wave scaling so waves stay challenging
-	var hp_scale := 1.0 + float(maxi(0, wave_num - 1)) * 0.14
+	# Scale enemy HP and DMG every 5 waves (wave 5, 10, 15, ...)
+	var tier := int(floor(float(wave_num) / 5.0))
+	var hp_scale := pow(1.45, tier)
+	var dmg_scale := pow(1.25, tier)
 	max_hp = float(def["hp"]) * hp_scale
 	hp = max_hp
 	base_speed = float(def["speed"])
-	dps = float(def["dps"]) * (1.0 + float(maxi(0, wave_num - 1)) * 0.06)
+	dps = float(def["dps"]) * dmg_scale
 	barrier_mult = float(def["barrier_mult"])
-	base_damage = int(def["base_damage"])
+	base_damage = int(round(float(def["base_damage"]) * dmg_scale))
 	reward = int(def["reward"]) + int(floor(float(wave_num - 1) / 3.0))
 	score_reward = int(def.get("score", 10))
 	body_size = def["size"]
