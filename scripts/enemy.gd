@@ -13,6 +13,7 @@ var dps: float = 8.0
 var barrier_mult: float = 1.0
 var base_damage: int = 10
 var reward: int = 3
+var score_reward: int = 10
 var lane_start: int = 0
 var lane_count: int = 1
 var body_size: Vector2 = Vector2(8, 8)
@@ -39,6 +40,7 @@ func setup(p_type: int, p_lane: int, wave_num: int) -> void:
 	barrier_mult = float(def["barrier_mult"])
 	base_damage = int(def["base_damage"])
 	reward = int(def["reward"]) + int(floor(float(wave_num - 1) / 3.0))
+	score_reward = int(def.get("score", 10))
 	body_size = def["size"]
 
 	var center_y := (float(lane_start) + float(lane_count) * 0.5) * GameData.TILE_SIZE

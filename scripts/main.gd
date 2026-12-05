@@ -16,6 +16,7 @@ var wave: int = 1
 var prep_timer: float = GameData.PREP_DURATION
 var paperclips: int = GameData.INITIAL_PAPERCLIPS
 var base_hp: int = GameData.INITIAL_BASE_HP
+var score: int = 0
 var selected_slot: int = -1
 var auto_skip: bool = false
 var _speed_index: int = 0
@@ -39,10 +40,12 @@ var _speed_btn: Button
 var _auto_skip_btn: Button
 var _start_btn: Button
 var _enemies_left_label: Label
+var _score_label: Label
 var _slot_bar_label: Label
 var _tile_prompt_label: Label
 var _shop_prompt_label: Label
 var _pause_panel: Control
+var _pause_score_label: Label
 var _game_over_panel: Control
 var _game_over_label: Label
 var _crosshair_tex: ImageTexture
@@ -197,6 +200,17 @@ func _build_ui() -> void:
 	_enemies_left_label.visible = false
 	ui_root.add_child(_enemies_left_label)
 
+	_score_label = Label.new()
+	_score_label.position = Vector2(330, 44)
+	_score_label.size = Vector2(300, 26)
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_score_label.add_theme_font_size_override("font_size", 24)
+	_score_label.add_theme_color_override("font_color", Color("#ffd166"))
+	_score_label.add_theme_constant_override("outline_size", 4)
+	_score_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(_score_label)
+
 	# Floating contextual prompts
 	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
 	ui_root.add_child(_tile_prompt_label)
@@ -237,11 +251,20 @@ func _build_ui() -> void:
 
 	var p_lbl := Label.new()
 	p_lbl.text = "PAUSED"
-	p_lbl.position = Vector2(280, 190)
+	p_lbl.position = Vector2(280, 160)
 	p_lbl.size = Vector2(400, 60)
 	p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p_lbl.add_theme_font_size_override("font_size", 48)
 	_pause_panel.add_child(p_lbl)
+
+	_pause_score_label = Label.new()
+	_pause_score_label.text = "Score: 0"
+	_pause_score_label.position = Vector2(280, 224)
+	_pause_score_label.size = Vector2(400, 38)
+	_pause_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_score_label.add_theme_font_size_override("font_size", 32)
+	_pause_score_label.add_theme_color_override("font_color", Color("#ffd166"))
+	_pause_panel.add_child(_pause_score_label)
 
 	var resume_btn := Button.new()
 	resume_btn.text = "RESUME"
@@ -273,10 +296,10 @@ func _build_ui() -> void:
 	_game_over_panel.add_child(go_bg)
 
 	_game_over_label = Label.new()
-	_game_over_label.position = Vector2(230, 190)
-	_game_over_label.size = Vector2(500, 120)
+	_game_over_label.position = Vector2(230, 165)
+	_game_over_label.size = Vector2(500, 155)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_game_over_label.add_theme_font_size_override("font_size", 48)
+	_game_over_label.add_theme_font_size_override("font_size", 44)
 	_game_over_panel.add_child(_game_over_label)
 
 	var restart_btn := Button.new()
@@ -345,6 +368,7 @@ func _toggle_pause() -> void:
 		return
 	var next_paused := not get_tree().paused
 	get_tree().paused = next_paused
+	_pause_score_label.text = "Score: %d" % score
 	_pause_panel.visible = next_paused
 	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
 	_update_cursor()
@@ -540,6 +564,7 @@ func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	paperclips += enemy.reward
+	score += enemy.score_reward
 	var def: Dictionary = GameData.ENEMY_DEFS[enemy.type]
 	_particles.spawn_burst(enemy.position, def["color"], 12, 18.0, 55.0, 2, 0.4)
 	_enemies.erase(enemy)
@@ -553,7 +578,7 @@ func _on_enemy_reached_base(enemy: Enemy, dmg: int) -> void:
 	enemy.queue_free()
 	if base_hp <= 0:
 		phase = Phase.GAME_OVER
-		_game_over_label.text = "GAME OVER\nReached Wave %d" % wave
+		_game_over_label.text = "GAME OVER\nReached Wave %d\nScore: %d" % [wave, score]
 		_game_over_panel.visible = true
 		_update_cursor()
 	_refresh_hud()
@@ -580,6 +605,7 @@ func _restart_game() -> void:
 	prep_timer = GameData.PREP_DURATION
 	paperclips = GameData.INITIAL_PAPERCLIPS
 	base_hp = GameData.INITIAL_BASE_HP
+	score = 0
 	_player.velocity_level = 0
 	_player.damage_level = 0
 	_player.position = Vector2(28, 64)
@@ -756,6 +782,7 @@ func _update_prompt() -> void:
 func _refresh_hud() -> void:
 	var phase_str := "PREP %.0fs" % ceilf(prep_timer) if phase == Phase.PREP else "WAVE %d" % wave
 	_hud_label.text = "HP:%d  Clips:%d  W%d  %s" % [base_hp, paperclips, wave, phase_str]
+	_score_label.text = "Score: %d" % score
 
 	if phase == Phase.WAVE:
 		_enemies_left_label.text = "Enemies Left: %d" % (_spawn_queue.size() + _enemies.size())
