@@ -9,6 +9,7 @@ enum Phase {
 
 const SLOT_DESTROY: int = 5
 const TOTAL_SLOTS: int = 6
+const SPEED_STEPS: Array[float] = [1.0, 1.5, 2.0]
 
 var phase: int = Phase.PREP
 var wave: int = 1
@@ -16,6 +17,8 @@ var prep_timer: float = GameData.PREP_DURATION
 var paperclips: int = GameData.INITIAL_PAPERCLIPS
 var base_hp: int = GameData.INITIAL_BASE_HP
 var selected_slot: int = 0
+var auto_skip: bool = false
+var _speed_index: int = 0
 
 var defense_levels: Dictionary = {}
 var placed_counts: Dictionary = {}
@@ -32,6 +35,8 @@ var _ui_root: Control
 var _shop_ui: ShopUI
 var _hud_label: Label
 var _pause_btn: Button
+var _speed_btn: Button
+var _auto_skip_btn: Button
 var _start_btn: Button
 var _slot_bar_label: Label
 var _tile_prompt_label: Label
@@ -104,13 +109,37 @@ func _build_ui() -> void:
 	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_hud_label)
 
+	_speed_btn = Button.new()
+	_speed_btn.text = "1x"
+	_speed_btn.position = Vector2(636, 4)
+	_speed_btn.size = Vector2(80, 32)
+	_speed_btn.add_theme_font_size_override("font_size", 28)
+	_speed_btn.focus_mode = Control.FOCUS_NONE
+	_speed_btn.pivot_offset = Vector2(40, 16)
+	_speed_btn.pressed.connect(_cycle_speed)
+	_speed_btn.mouse_entered.connect(func() -> void: _speed_btn.scale = Vector2(1.06, 1.06))
+	_speed_btn.mouse_exited.connect(func() -> void: _speed_btn.scale = Vector2.ONE)
+	ui_root.add_child(_speed_btn)
+
+	_auto_skip_btn = Button.new()
+	_auto_skip_btn.text = "AUTO:OFF"
+	_auto_skip_btn.position = Vector2(724, 4)
+	_auto_skip_btn.size = Vector2(124, 32)
+	_auto_skip_btn.add_theme_font_size_override("font_size", 26)
+	_auto_skip_btn.focus_mode = Control.FOCUS_NONE
+	_auto_skip_btn.pivot_offset = Vector2(62, 16)
+	_auto_skip_btn.pressed.connect(_toggle_auto_skip)
+	_auto_skip_btn.mouse_entered.connect(func() -> void: _auto_skip_btn.scale = Vector2(1.06, 1.06))
+	_auto_skip_btn.mouse_exited.connect(func() -> void: _auto_skip_btn.scale = Vector2.ONE)
+	ui_root.add_child(_auto_skip_btn)
+
 	_start_btn = Button.new()
-	_start_btn.text = "START"
-	_start_btn.position = Vector2(820, 4)
-	_start_btn.size = Vector2(126, 32)
-	_start_btn.add_theme_font_size_override("font_size", 32)
+	_start_btn.text = "SKIP"
+	_start_btn.position = Vector2(856, 4)
+	_start_btn.size = Vector2(90, 32)
+	_start_btn.add_theme_font_size_override("font_size", 30)
 	_start_btn.focus_mode = Control.FOCUS_NONE
-	_start_btn.pivot_offset = Vector2(63, 16)
+	_start_btn.pivot_offset = Vector2(45, 16)
 	_start_btn.pressed.connect(_start_wave)
 	_start_btn.mouse_entered.connect(func() -> void: _start_btn.scale = Vector2(1.06, 1.06))
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
@@ -265,6 +294,19 @@ func _toggle_pause() -> void:
 	get_tree().paused = next_paused
 	_pause_panel.visible = next_paused
 	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
+
+func _cycle_speed() -> void:
+	_speed_index = (_speed_index + 1) % SPEED_STEPS.size()
+	var spd := SPEED_STEPS[_speed_index]
+	Engine.time_scale = spd
+	_speed_btn.text = "%sx" % ("1.5" if is_equal_approx(spd, 1.5) else str(int(spd)))
+
+func _toggle_auto_skip() -> void:
+	auto_skip = not auto_skip
+	_auto_skip_btn.text = "AUTO:ON" if auto_skip else "AUTO:OFF"
+	_auto_skip_btn.modulate = Color("#80ed99") if auto_skip else Color.WHITE
+	if auto_skip and phase == Phase.PREP and not _shop_ui.visible and not get_tree().paused:
+		_start_wave()
 
 func _open_shop() -> void:
 	var place_costs: Dictionary = {}
@@ -521,9 +563,12 @@ func _process(delta: float) -> void:
 		elif _enemies.is_empty():
 			wave += 1
 			phase = Phase.PREP
-			prep_timer = GameData.PREP_DURATION
-			_start_btn.visible = true
-			_refresh_hud()
+			if auto_skip:
+				_start_wave()
+			else:
+				prep_timer = GameData.PREP_DURATION
+				_start_btn.visible = true
+				_refresh_hud()
 
 	# Update defenses
 	for item in _grid_items.values():
