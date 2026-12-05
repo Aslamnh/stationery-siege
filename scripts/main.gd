@@ -399,6 +399,14 @@ func get_place_cost(def_type: int) -> int:
 	var count := int(placed_counts.get(def_type, 0))
 	return GameData.upgrade_cost(base_cost, count)
 
+func get_sell_refund(def_type: int) -> int:
+	var count := int(placed_counts.get(def_type, 0))
+	if count <= 0:
+		return 0
+	var base_cost := int(GameData.DEFENSE_DEFS[def_type]["cost"])
+	var last_tier_cost := GameData.upgrade_cost(base_cost, count - 1)
+	return int(floor(float(last_tier_cost) * 0.5))
+
 func _try_place_defense(tile: Vector2i) -> void:
 	if tile.x < GameData.BUILD_MIN_COL or tile.x > GameData.BUILD_MAX_COL:
 		return
@@ -429,7 +437,7 @@ func _try_sell_defense(tile: Vector2i) -> void:
 	if not _grid_items.has(tile):
 		return
 	var item: DefenseItem = _grid_items[tile]
-	var refund := int(floor(float(item.purchase_cost) * 0.5))
+	var refund := get_sell_refund(item.type)
 	paperclips += refund
 	placed_counts[item.type] = maxi(0, int(placed_counts.get(item.type, 0)) - 1)
 	_particles.spawn_burst(item.position, Color("#f4d58d"), 8, 12.0, 36.0, 2, 0.3)
@@ -713,7 +721,7 @@ func _update_prompt() -> void:
 		if selected_slot == SLOT_DESTROY:
 			if _grid_items.has(tile):
 				var item: DefenseItem = _grid_items[tile]
-				var refund := int(floor(float(item.purchase_cost) * 0.5))
+				var refund := get_sell_refund(item.type)
 				tile_text = "(F) Sell +%d" % refund
 		else:
 			if not _grid_items.has(tile):
