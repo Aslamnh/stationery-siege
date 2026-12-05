@@ -38,6 +38,7 @@ var _pause_btn: Button
 var _speed_btn: Button
 var _auto_skip_btn: Button
 var _start_btn: Button
+var _enemies_left_label: Label
 var _slot_bar_label: Label
 var _tile_prompt_label: Label
 var _shop_prompt_label: Label
@@ -183,6 +184,18 @@ func _build_ui() -> void:
 	_start_btn.mouse_entered.connect(func() -> void: _start_btn.scale = Vector2(1.06, 1.06))
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
 	ui_root.add_child(_start_btn)
+
+	_enemies_left_label = Label.new()
+	_enemies_left_label.position = Vector2(636, 44)
+	_enemies_left_label.size = Vector2(310, 26)
+	_enemies_left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_enemies_left_label.add_theme_font_size_override("font_size", 24)
+	_enemies_left_label.add_theme_color_override("font_color", Color("#f1faee"))
+	_enemies_left_label.add_theme_constant_override("outline_size", 4)
+	_enemies_left_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_enemies_left_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemies_left_label.visible = false
+	ui_root.add_child(_enemies_left_label)
 
 	# Floating contextual prompts
 	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
@@ -743,6 +756,12 @@ func _update_prompt() -> void:
 func _refresh_hud() -> void:
 	var phase_str := "PREP %.0fs" % ceilf(prep_timer) if phase == Phase.PREP else "WAVE %d" % wave
 	_hud_label.text = "HP:%d  Clips:%d  W%d  %s" % [base_hp, paperclips, wave, phase_str]
+
+	if phase == Phase.WAVE:
+		_enemies_left_label.text = "Enemies Left: %d" % (_spawn_queue.size() + _enemies.size())
+		_enemies_left_label.visible = true
+	else:
+		_enemies_left_label.visible = false
 
 	var parts: PackedStringArray = []
 	for i in range(GameData.DEFENSE_ORDER.size()):
