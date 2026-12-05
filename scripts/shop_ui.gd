@@ -196,31 +196,37 @@ func _update_stats_panel() -> void:
 	var cur_spd := 150.0 + vel_lv * 12.0
 	var cur_dmg := 4.5 + dmg_lv * 1.4
 
+	var cur_dps := cur_dmg * cur_rate * float(barrels)
+
 	if _hovered_id == "pencil_vel":
 		var next_rate := 6.0 + (vel_lv + 1) * 0.65
 		var next_spd := 150.0 + (vel_lv + 1) * 12.0
 		var next_barrels := 1 + int(floor(float(vel_lv + 1 + dmg_lv) / 10.0))
+		var next_dps := cur_dmg * next_rate * float(next_barrels)
 		_stats_title.text = "PENCIL RATE & SPD"
 		_stats_body.text = (
 			"Level: %d -> %d\n\n" +
-			"Fire Rate:\n  %.2f/s -> %.2f/s\n\n" +
-			"Proj Speed:\n  %d -> %d px/s\n\n" +
-			"Projectiles:\n  %d -> %d Barrel(s)\n\n" +
+			"Fire Rate:\n  %.2f/s -> %.2f/s\n" +
+			"Proj Speed:\n  %d -> %d px/s\n" +
+			"Projectiles:\n  %d -> %d Barrel(s)\n" +
+			"DPS:\n  %.1f -> %.1f\n\n" +
 			"Damage: %.1f / lead"
-		) % [vel_lv, vel_lv + 1, cur_rate, next_rate, int(cur_spd), int(next_spd), barrels, next_barrels, cur_dmg]
+		) % [vel_lv, vel_lv + 1, cur_rate, next_rate, int(cur_spd), int(next_spd), barrels, next_barrels, cur_dps, next_dps, cur_dmg]
 		return
 
 	if _hovered_id == "pencil_dmg":
 		var next_dmg := 4.5 + (dmg_lv + 1) * 1.4
 		var next_barrels := 1 + int(floor(float(vel_lv + dmg_lv + 1) / 10.0))
+		var next_dps := next_dmg * cur_rate * float(next_barrels)
 		_stats_title.text = "PENCIL DAMAGE"
 		_stats_body.text = (
 			"Level: %d -> %d\n\n" +
-			"Damage:\n  %.1f -> %.1f / lead\n\n" +
-			"Projectiles:\n  %d -> %d Barrel(s)\n\n" +
+			"Damage:\n  %.1f -> %.1f / lead\n" +
+			"Projectiles:\n  %d -> %d Barrel(s)\n" +
+			"DPS:\n  %.1f -> %.1f\n\n" +
 			"Fire Rate: %.2f/s\n" +
 			"Proj Speed: %d px/s"
-		) % [dmg_lv, dmg_lv + 1, cur_dmg, next_dmg, barrels, next_barrels, cur_rate, int(cur_spd)]
+		) % [dmg_lv, dmg_lv + 1, cur_dmg, next_dmg, barrels, next_barrels, cur_dps, next_dps, cur_rate, int(cur_spd)]
 		return
 
 	if _hovered_id.begins_with("def_"):
@@ -248,20 +254,25 @@ func _update_stats_panel() -> void:
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
+			var dps_cur := dmg_cur * rate_cur
+			var dps_nxt := dmg_nxt * rate_nxt
 			var slow_pct := int(round((1.0 - float(def["slow_factor"])) * 100.0))
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
-				"Durability:\n  %d -> %d\n\n" +
-				"Tick Damage:\n  %.1f -> %.1f\n\n" +
-				"Tick Rate:\n  %.2f/s -> %.2f/s\n\n" +
+				"Durability: %d -> %d\n" +
+				"Tick Dmg: %.1f -> %.1f\n" +
+				"Tick Rate: %.2f -> %.2f/s\n" +
+				"DPS: %.1f -> %.1f\n" +
 				"Slow: %d%%"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, slow_pct]
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_pct]
 		else:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
+			var dps_cur := dmg_cur * rate_cur
+			var dps_nxt := dmg_nxt * rate_nxt
 			var spd := int(def.get("proj_speed", 100))
 			var extra_line := ""
 			if def_type == GameData.DefenseType.BALANCED:
@@ -275,11 +286,12 @@ func _update_stats_panel() -> void:
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
-				"Sentry HP:\n  %d -> %d\n\n" +
-				"Damage:\n  %.1f -> %.1f\n\n" +
-				"Fire Rate:\n  %.2f/s -> %.2f/s\n\n" +
+				"Sentry HP: %d -> %d\n" +
+				"Damage: %.1f -> %.1f\n" +
+				"Fire Rate: %.2f -> %.2f/s\n" +
+				"DPS: %.1f -> %.1f\n" +
 				"Proj Speed: %d px/s%s"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, spd, extra_line]
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, spd, extra_line]
 		return
 
 	# Default overview
@@ -288,8 +300,9 @@ func _update_stats_panel() -> void:
 		"Mechanical Pencil:\n" +
 		"  Damage: %.1f / lead\n" +
 		"  Fire Rate: %.2f / sec\n" +
+		"  DPS: %.1f\n" +
 		"  Proj Speed: %d px/s\n" +
 		"  Projectiles: %d Barrel(s)\n\n" +
 		"Hover any upgrade on the\n" +
 		"left to preview its stats!"
-	) % [cur_dmg, cur_rate, int(cur_spd), barrels]
+	) % [cur_dmg, cur_rate, cur_dps, int(cur_spd), barrels]
