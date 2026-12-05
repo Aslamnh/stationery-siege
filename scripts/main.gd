@@ -16,7 +16,7 @@ var wave: int = 1
 var prep_timer: float = GameData.PREP_DURATION
 var paperclips: int = GameData.INITIAL_PAPERCLIPS
 var base_hp: int = GameData.INITIAL_BASE_HP
-var selected_slot: int = 0
+var selected_slot: int = -1
 var auto_skip: bool = false
 var _speed_index: int = 0
 
@@ -44,6 +44,7 @@ var _shop_prompt_label: Label
 var _pause_panel: Control
 var _game_over_panel: Control
 var _game_over_label: Label
+var _crosshair_tex: ImageTexture
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
@@ -60,8 +61,46 @@ func _ready() -> void:
 	_player.fired_projectile.connect(_on_spawn_projectile)
 	add_child(_player)
 
+	_crosshair_tex = _create_crosshair_texture()
 	_build_ui()
 	_refresh_hud()
+	_update_cursor()
+
+func _create_crosshair_texture() -> ImageTexture:
+	var img := Image.create(17, 17, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var outline := Color(0.06, 0.08, 0.12, 0.95)
+	var fill := Color.WHITE
+	# Draw outline for 4 arms + center dot
+	for i in range(1, 6):
+		for d in [-1, 0, 1]:
+			img.set_pixel(8 + d, i, outline)
+			img.set_pixel(8 + d, 16 - i, outline)
+			img.set_pixel(i, 8 + d, outline)
+			img.set_pixel(16 - i, 8 + d, outline)
+	img.set_pixel(8, 0, outline)
+	img.set_pixel(8, 16, outline)
+	img.set_pixel(0, 8, outline)
+	img.set_pixel(16, 8, outline)
+	# White inner arms
+	for i in range(1, 6):
+		img.set_pixel(8, i, fill)
+		img.set_pixel(8, 16 - i, fill)
+		img.set_pixel(i, 8, fill)
+		img.set_pixel(16 - i, 8, fill)
+	# Center dot
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			img.set_pixel(8 + dx, 8 + dy, outline)
+	img.set_pixel(8, 8, Color("#f4d58d"))
+	return ImageTexture.create_from_image(img)
+
+func _update_cursor() -> void:
+	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible
+	if use_crosshair and _crosshair_tex != null:
+		Input.set_custom_mouse_cursor(_crosshair_tex, Input.CURSOR_ARROW, Vector2(8, 8))
+	else:
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
 
 func _build_ui() -> void:
 	var canvas: Node = get_node_or_null("../../../UILayer")
@@ -258,7 +297,8 @@ func handle_game_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
 		if kc >= KEY_1 and kc <= KEY_6:
-			selected_slot = kc - KEY_1
+			var idx := kc - KEY_1
+			selected_slot = -1 if selected_slot == idx else idx
 			_refresh_hud()
 		elif kc == KEY_ENTER and phase == Phase.PREP and not _shop_ui.visible:
 			_start_wave()
@@ -272,14 +312,14 @@ func handle_game_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			selected_slot = (selected_slot - 1 + TOTAL_SLOTS) % TOTAL_SLOTS
+			selected_slot = TOTAL_SLOTS - 1 if selected_slot == -1 else (selected_slot - 1 + TOTAL_SLOTS) % TOTAL_SLOTS
 			_refresh_hud()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			selected_slot = (selected_slot + 1) % TOTAL_SLOTS
+			selected_slot = 0 if selected_slot == -1 else (selected_slot + 1) % TOTAL_SLOTS
 			_refresh_hud()
 
 	if event.is_action_pressed("interact"):
-		if _shop_ui.visible:
+		if _shop_ui.visible or selected_slot == -1:
 			return
 		var mouse_tile := GameData.world_to_tile(get_global_mouse_position())
 		if selected_slot == SLOT_DESTROY:
@@ -294,6 +334,7 @@ func _toggle_pause() -> void:
 	get_tree().paused = next_paused
 	_pause_panel.visible = next_paused
 	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
+	_update_cursor()
 
 func _cycle_speed() -> void:
 	_speed_index = (_speed_index + 1) % SPEED_STEPS.size()
@@ -321,9 +362,11 @@ func _open_shop() -> void:
 		place_costs
 	)
 	_shop_ui.visible = true
+	_update_cursor()
 
 func _close_shop() -> void:
 	_shop_ui.visible = false
+	_update_cursor()
 
 func _on_upgrade_requested(upgrade_id: String) -> void:
 	if upgrade_id == "pencil_vel":
@@ -491,6 +534,7 @@ func _on_enemy_reached_base(enemy: Enemy, dmg: int) -> void:
 		phase = Phase.GAME_OVER
 		_game_over_label.text = "GAME OVER\nReached Wave %d" % wave
 		_game_over_panel.visible = true
+		_update_cursor()
 	_refresh_hud()
 
 func _restart_game() -> void:
@@ -522,12 +566,14 @@ func _restart_game() -> void:
 		defense_levels[dt] = 0
 		placed_counts[dt] = 0
 	phase = Phase.PREP
+	selected_slot = -1
 	get_tree().paused = false
 	_pause_panel.visible = false
 	_pause_btn.text = "PAUSE"
 	_game_over_panel.visible = false
 	_start_btn.visible = true
 	_refresh_hud()
+	_update_cursor()
 
 func _process(delta: float) -> void:
 	if phase == Phase.GAME_OVER or _shop_ui.visible or get_tree().paused:
@@ -662,7 +708,7 @@ func _update_prompt() -> void:
 	# Tile prompt above/below hovered tile
 	var tile_text := ""
 	var tile := GameData.world_to_tile(get_global_mouse_position())
-	if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
+	if selected_slot != -1 and tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
 		if selected_slot == SLOT_DESTROY:
 			if _grid_items.has(tile):
 				var item: DefenseItem = _grid_items[tile]
@@ -720,7 +766,7 @@ func _draw() -> void:
 		draw_line(Vector2(0, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
 
 	# Hovered buildable / sellable tile highlight
-	if phase != Phase.GAME_OVER and not _shop_ui.visible:
+	if phase != Phase.GAME_OVER and not _shop_ui.visible and selected_slot != -1:
 		var tile := GameData.world_to_tile(get_global_mouse_position())
 		if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
 			var hl_color: Color
