@@ -32,7 +32,8 @@ var _hud_label: Label
 var _pause_btn: Button
 var _start_btn: Button
 var _slot_bar_label: Label
-var _prompt_label: Label
+var _tile_prompt_label: Label
+var _shop_prompt_label: Label
 var _pause_panel: Control
 var _game_over_panel: Control
 var _game_over_label: Label
@@ -112,14 +113,12 @@ func _build_ui() -> void:
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
 	ui_root.add_child(_start_btn)
 
-	# Interaction prompt label above bottom slot bar
-	_prompt_label = Label.new()
-	_prompt_label.position = Vector2(14, 570)
-	_prompt_label.size = Vector2(932, 30)
-	_prompt_label.add_theme_font_size_override("font_size", 28)
-	_prompt_label.add_theme_color_override("font_color", Color("#f4d58d"))
-	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(_prompt_label)
+	# Floating contextual prompts
+	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
+	ui_root.add_child(_tile_prompt_label)
+
+	_shop_prompt_label = _make_floating_prompt(Color("#a8dadc"))
+	ui_root.add_child(_shop_prompt_label)
 
 	# Bottom Slot Bar
 	var bot_bg := ColorRect.new()
@@ -523,35 +522,67 @@ func _process(delta: float) -> void:
 	_update_prompt()
 	queue_redraw()
 
+func _make_floating_prompt(text_color: Color) -> Label:
+	var lbl := Label.new()
+	lbl.visible = false
+	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_color_override("font_color", text_color)
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lbl
+
+func _place_prompt_near(lbl: Label, anchor_ui: Vector2, half_target_h: float) -> void:
+	lbl.reset_size()
+	var sz := lbl.get_combined_minimum_size()
+	var x := clampf(anchor_ui.x - sz.x * 0.5, 8.0, 960.0 - sz.x - 8.0)
+	var above_y := anchor_ui.y - half_target_h - sz.y - 4.0
+	var y := above_y
+	if above_y < 42.0:
+		y = anchor_ui.y + half_target_h + 4.0
+	lbl.position = Vector2(x, y)
+
 func _update_prompt() -> void:
-	if phase == Phase.GAME_OVER or get_tree().paused:
-		_prompt_label.text = ""
-		return
-	if _shop_ui.visible:
-		_prompt_label.text = "(B / ESC) Close Shop"
+	if phase == Phase.GAME_OVER or get_tree().paused or _shop_ui.visible:
+		_tile_prompt_label.visible = false
+		_shop_prompt_label.visible = false
 		return
 
-	var hints: PackedStringArray = []
+	const SCALE_UI: float = 5.0
+
+	# Shop prompt above/below player
 	if _player.is_in_shop_zone():
-		hints.append("(B) Buy / Shop")
+		_shop_prompt_label.text = "(B) Buy"
+		_shop_prompt_label.visible = true
+		_place_prompt_near(_shop_prompt_label, _player.position * SCALE_UI, 28.0)
+	else:
+		_shop_prompt_label.visible = false
 
+	# Tile prompt above/below hovered tile
+	var tile_text := ""
 	var tile := GameData.world_to_tile(get_global_mouse_position())
 	if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
 		if selected_slot == SLOT_DESTROY:
 			if _grid_items.has(tile):
 				var item: DefenseItem = _grid_items[tile]
 				var refund := int(floor(float(item.purchase_cost) * 0.5))
-				hints.append("(F / RMB) Sell +%d Clips" % refund)
+				tile_text = "(F) Sell +%d" % refund
 		else:
 			if not _grid_items.has(tile):
 				var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
 				var cost := get_place_cost(def_type)
 				if paperclips >= cost:
-					hints.append("(F / RMB) Place (%d Clips)" % cost)
+					tile_text = "(F) Place (%d)" % cost
 				else:
-					hints.append("Need %d Clips to Place" % cost)
+					tile_text = "Need %d" % cost
 
-	_prompt_label.text = "  |  ".join(hints)
+	if tile_text != "":
+		_tile_prompt_label.text = tile_text
+		_tile_prompt_label.visible = true
+		var tile_center_ui := GameData.tile_to_world_center(tile.x, tile.y) * SCALE_UI
+		_place_prompt_near(_tile_prompt_label, tile_center_ui, float(GameData.TILE_SIZE) * 0.5 * SCALE_UI)
+	else:
+		_tile_prompt_label.visible = false
 
 func _refresh_hud() -> void:
 	var phase_str := "PREP %.0fs" % ceilf(prep_timer) if phase == Phase.PREP else "WAVE %d" % wave
