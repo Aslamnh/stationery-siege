@@ -6,8 +6,14 @@ signal closed()
 
 var _buttons: Dictionary = {}
 var _panel: PanelContainer
+var _stats_panel: PanelContainer
 var _clips_label: Label
 var _barrel_label: Label
+var _stats_title: Label
+var _stats_body: Label
+
+var _hovered_id: String = ""
+var _state: Dictionary = {}
 
 func _ready() -> void:
 	visible = false
@@ -15,19 +21,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.0, 0.0, 0.0, 0.6)
+	bg.color = Color(0.0, 0.0, 0.0, 0.62)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	# Left Panel: Shop (horizontally left, vertically centered)
 	_panel = PanelContainer.new()
-	_panel.position = Vector2(160, 76)
-	_panel.size = Vector2(640, 488)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#1d2432")
-	style.border_color = Color("#e9c46a")
-	style.set_border_width_all(3)
-	style.set_content_margin_all(18)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.position = Vector2(24, 76)
+	_panel.size = Vector2(540, 488)
+	_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#e9c46a")))
 	add_child(_panel)
 
 	var vbox := VBoxContainer.new()
@@ -36,7 +38,7 @@ func _ready() -> void:
 
 	# Header
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	header.add_theme_constant_override("separation", 10)
 	vbox.add_child(header)
 
 	var title := Label.new()
@@ -56,6 +58,7 @@ func _ready() -> void:
 		closed.emit()
 	)
 	close_btn.custom_minimum_size = Vector2(44, 34)
+	close_btn.pivot_offset = Vector2(22, 17)
 	header.add_child(close_btn)
 
 	# Weapon upgrades
@@ -73,30 +76,64 @@ func _ready() -> void:
 		var def: Dictionary = GameData.DEFENSE_DEFS[def_type]
 		_add_upgrade_row(vbox, "def_%d" % def_type, str(def["name"]))
 
+	# Right Panel: Live Stats & Upgrade Preview
+	_stats_panel = PanelContainer.new()
+	_stats_panel.position = Vector2(580, 76)
+	_stats_panel.size = Vector2(356, 488)
+	_stats_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#a8dadc")))
+	add_child(_stats_panel)
+
+	var stats_vbox := VBoxContainer.new()
+	stats_vbox.add_theme_constant_override("separation", 12)
+	_stats_panel.add_child(stats_vbox)
+
+	_stats_title = Label.new()
+	_stats_title.text = "WEAPON STATS"
+	_stats_title.add_theme_font_size_override("font_size", 32)
+	_stats_title.add_theme_color_override("font_color", Color("#a8dadc"))
+	stats_vbox.add_child(_stats_title)
+
+	_stats_body = Label.new()
+	_stats_body.text = ""
+	_stats_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stats_body.add_theme_font_size_override("font_size", 24)
+	_stats_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stats_vbox.add_child(_stats_body)
+
+func _make_panel_style(border_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#1d2432")
+	style.border_color = border_color
+	style.set_border_width_all(3)
+	style.set_content_margin_all(18)
+	return style
+
 func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_entered.connect(func() -> void: _set_hovered(id))
 	parent.add_child(row)
 
 	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_font_size_override("font_size", 26)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(lbl)
 
 	var btn := _make_btn("Lv 0 | 10", func() -> void:
 		upgrade_requested.emit(id)
 	)
-	btn.custom_minimum_size = Vector2(210, 34)
+	btn.custom_minimum_size = Vector2(180, 34)
+	btn.pivot_offset = Vector2(90, 17)
+	btn.mouse_entered.connect(func() -> void: _set_hovered(id))
 	row.add_child(btn)
 	_buttons[id] = btn
 
 func _make_btn(text: String, on_press: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.add_theme_font_size_override("font_size", 28)
+	btn.add_theme_font_size_override("font_size", 26)
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.pivot_offset = Vector2(105, 17)
 	btn.pressed.connect(on_press)
 	btn.mouse_entered.connect(func() -> void:
 		btn.scale = Vector2(1.05, 1.05)
@@ -106,13 +143,27 @@ func _make_btn(text: String, on_press: Callable) -> Button:
 	)
 	return btn
 
+func _set_hovered(id: String) -> void:
+	_hovered_id = id
+	_update_stats_panel()
+
 func refresh(
 	paperclips: int,
 	vel_lv: int,
 	dmg_lv: int,
 	barrels: int,
-	def_levels: Dictionary
+	def_levels: Dictionary,
+	place_costs: Dictionary = {}
 ) -> void:
+	_state = {
+		"paperclips": paperclips,
+		"vel_lv": vel_lv,
+		"dmg_lv": dmg_lv,
+		"barrels": barrels,
+		"def_levels": def_levels.duplicate(),
+		"place_costs": place_costs.duplicate(),
+	}
+
 	_clips_label.text = "Clips: %d " % paperclips
 	var total_lv := vel_lv + dmg_lv
 	var next_split := (int(floor(float(total_lv) / 10.0)) + 1) * 10
@@ -127,7 +178,111 @@ func refresh(
 		var cost := GameData.upgrade_cost(int(def["upg_base"]), lv)
 		_update_btn("def_%d" % def_type, lv, cost, paperclips)
 
+	_update_stats_panel()
+
 func _update_btn(id: String, lv: int, cost: int, paperclips: int) -> void:
 	var btn: Button = _buttons[id]
 	btn.text = "Lv %d | %d" % [lv, cost]
 	btn.disabled = paperclips < cost
+
+func _update_stats_panel() -> void:
+	if _state.is_empty():
+		return
+
+	var vel_lv: int = _state["vel_lv"]
+	var dmg_lv: int = _state["dmg_lv"]
+	var barrels: int = _state["barrels"]
+	var cur_rate := 6.0 + vel_lv * 0.65
+	var cur_spd := 150.0 + vel_lv * 12.0
+	var cur_dmg := 4.5 + dmg_lv * 1.4
+
+	if _hovered_id == "pencil_vel":
+		var next_rate := 6.0 + (vel_lv + 1) * 0.65
+		var next_spd := 150.0 + (vel_lv + 1) * 12.0
+		var next_barrels := 1 + int(floor(float(vel_lv + 1 + dmg_lv) / 10.0))
+		_stats_title.text = "PENCIL RATE & SPD"
+		_stats_body.text = (
+			"Level: %d -> %d\n\n" +
+			"Fire Rate:\n  %.2f/s -> %.2f/s\n\n" +
+			"Proj Speed:\n  %d -> %d px/s\n\n" +
+			"Projectiles:\n  %d -> %d Barrel(s)\n\n" +
+			"Damage: %.1f / lead"
+		) % [vel_lv, vel_lv + 1, cur_rate, next_rate, int(cur_spd), int(next_spd), barrels, next_barrels, cur_dmg]
+		return
+
+	if _hovered_id == "pencil_dmg":
+		var next_dmg := 4.5 + (dmg_lv + 1) * 1.4
+		var next_barrels := 1 + int(floor(float(vel_lv + dmg_lv + 1) / 10.0))
+		_stats_title.text = "PENCIL DAMAGE"
+		_stats_body.text = (
+			"Level: %d -> %d\n\n" +
+			"Damage:\n  %.1f -> %.1f / lead\n\n" +
+			"Projectiles:\n  %d -> %d Barrel(s)\n\n" +
+			"Fire Rate: %.2f/s\n" +
+			"Proj Speed: %d px/s"
+		) % [dmg_lv, dmg_lv + 1, cur_dmg, next_dmg, barrels, next_barrels, cur_rate, int(cur_spd)]
+		return
+
+	if _hovered_id.begins_with("def_"):
+		var def_type := int(_hovered_id.substr(4))
+		var def: Dictionary = GameData.DEFENSE_DEFS[def_type]
+		var def_levels: Dictionary = _state["def_levels"]
+		var place_costs: Dictionary = _state["place_costs"]
+		var lv: int = int(def_levels.get(def_type, 0))
+		var place_cost: int = int(place_costs.get(def_type, def["cost"]))
+
+		var hp_cur := float(def["hp"]) * (1.0 + 0.18 * lv)
+		var hp_nxt := float(def["hp"]) * (1.0 + 0.18 * (lv + 1))
+
+		_stats_title.text = str(def["name"]).to_upper()
+
+		if def_type == GameData.DefenseType.BARRIER:
+			_stats_body.text = (
+				"Level: %d -> %d\n" +
+				"Place Cost: %d Clips\n\n" +
+				"Barrier HP:\n  %d -> %d\n\n" +
+				"Role:\n  Blocks enemy lane\n  Wears down as HP drops"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt))]
+		elif def_type == GameData.DefenseType.TRAP:
+			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
+			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
+			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
+			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
+			var slow_pct := int(round((1.0 - float(def["slow_factor"])) * 100.0))
+			_stats_body.text = (
+				"Level: %d -> %d\n" +
+				"Place Cost: %d Clips\n\n" +
+				"Durability:\n  %d -> %d\n\n" +
+				"Tick Damage:\n  %.1f -> %.1f\n\n" +
+				"Tick Rate:\n  %.2f/s -> %.2f/s\n\n" +
+				"Slow: %d%%"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, slow_pct]
+		else:
+			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
+			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
+			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
+			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
+			var spd := int(def.get("proj_speed", 100))
+			var kb := int(def.get("knockback", 0))
+			var kb_line := "\nKnockback: %d px" % kb if kb > 0 else ""
+			_stats_body.text = (
+				"Level: %d -> %d\n" +
+				"Place Cost: %d Clips\n\n" +
+				"Sentry HP:\n  %d -> %d\n\n" +
+				"Damage:\n  %.1f -> %.1f\n\n" +
+				"Fire Rate:\n  %.2f/s -> %.2f/s\n\n" +
+				"Proj Speed: %d px/s%s"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, spd, kb_line]
+		return
+
+	# Default overview
+	_stats_title.text = "CURRENT WEAPON"
+	_stats_body.text = (
+		"Mechanical Pencil:\n" +
+		"  Damage: %.1f / lead\n" +
+		"  Fire Rate: %.2f / sec\n" +
+		"  Proj Speed: %d px/s\n" +
+		"  Projectiles: %d Barrel(s)\n\n" +
+		"Hover any upgrade on the\n" +
+		"left to preview its stats!"
+	) % [cur_dmg, cur_rate, int(cur_spd), barrels]

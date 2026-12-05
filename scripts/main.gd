@@ -267,12 +267,16 @@ func _toggle_pause() -> void:
 	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
 
 func _open_shop() -> void:
+	var place_costs: Dictionary = {}
+	for dt in GameData.DEFENSE_ORDER:
+		place_costs[dt] = get_place_cost(dt)
 	_shop_ui.refresh(
 		paperclips,
 		_player.velocity_level,
 		_player.damage_level,
 		_player.get_barrel_count(),
-		defense_levels
+		defense_levels,
+		place_costs
 	)
 	_shop_ui.visible = true
 
