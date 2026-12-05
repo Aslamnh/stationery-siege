@@ -59,6 +59,11 @@ func get_knockback() -> float:
 		return float(def.get("knockback", 10.0)) + float(int(floor(float(level) / 5.0))) * 4.0
 	return 0.0
 
+func get_projectile_count() -> int:
+	if type == GameData.DefenseType.RAPID:
+		return 1 + int(floor(float(level) / 10.0))
+	return 1
+
 func take_damage(amount: float) -> void:
 	hp -= amount
 	_hit_flash = 0.1
@@ -114,7 +119,11 @@ func _fire_sentry() -> void:
 			proj_kind = Projectile.ProjKind.PAPER_PIN
 		GameData.DefenseType.HEAVY:
 			proj_kind = Projectile.ProjKind.CONFETTI_SLUG
-	fired_projectile.emit(proj_kind, position + Vector2(6.0, 0.0), Vector2.RIGHT * spd, dmg, kb, pierce)
+	var count := get_projectile_count()
+	var spacing := 3.0
+	for i in range(count):
+		var offset_y := (float(i) - float(count - 1) * 0.5) * spacing
+		fired_projectile.emit(proj_kind, position + Vector2(6.0, offset_y), Vector2.RIGHT * spd, dmg, kb, pierce)
 
 func _draw() -> void:
 	if not is_floor_trap():

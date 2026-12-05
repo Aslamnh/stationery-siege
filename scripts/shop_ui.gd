@@ -271,11 +271,15 @@ func _update_stats_panel() -> void:
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
-			var dps_cur := dmg_cur * rate_cur
-			var dps_nxt := dmg_nxt * rate_nxt
+			var proj_cur := 1 + int(floor(float(lv) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
+			var proj_nxt := 1 + int(floor(float(lv + 1) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
+			var dps_cur := dmg_cur * rate_cur * float(proj_cur)
+			var dps_nxt := dmg_nxt * rate_nxt * float(proj_nxt)
 			var spd := int(def.get("proj_speed", 100))
 			var extra_line := ""
-			if def_type == GameData.DefenseType.BALANCED:
+			if def_type == GameData.DefenseType.RAPID:
+				extra_line = "\nProjectiles: %d -> %d" % [proj_cur, proj_nxt]
+			elif def_type == GameData.DefenseType.BALANCED:
 				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
 				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
 				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
