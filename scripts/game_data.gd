@@ -52,14 +52,15 @@ const DEFENSE_DEFS: Dictionary = {
 		"color": Color("#e07a5f"),
 	},
 	DefenseType.BALANCED: {
-		"name": "Pin Thrower",
-		"short": "PIN",
+		"name": "Needle Thrower",
+		"short": "NDL",
 		"cost": 25,
 		"upg_base": 20,
 		"hp": 65.0,
 		"fire_rate": 1.35,
 		"damage": 11.0,
 		"proj_speed": 115.0,
+		"pierce": 2,
 		"color": Color("#3d5a80"),
 	},
 	DefenseType.HEAVY: {

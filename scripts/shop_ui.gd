@@ -263,8 +263,15 @@ func _update_stats_panel() -> void:
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
 			var spd := int(def.get("proj_speed", 100))
-			var kb := int(def.get("knockback", 0))
-			var kb_line := "\nKnockback: %d px" % kb if kb > 0 else ""
+			var extra_line := ""
+			if def_type == GameData.DefenseType.BALANCED:
+				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
+				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
+				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
+			elif def_type == GameData.DefenseType.HEAVY:
+				var kb_cur := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv) / 5.0))) * 4.0))
+				var kb_nxt := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv + 1) / 5.0))) * 4.0))
+				extra_line = "\nKnockback: %d -> %d px" % [kb_cur, kb_nxt]
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
@@ -272,7 +279,7 @@ func _update_stats_panel() -> void:
 				"Damage:\n  %.1f -> %.1f\n\n" +
 				"Fire Rate:\n  %.2f/s -> %.2f/s\n\n" +
 				"Proj Speed: %d px/s%s"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, spd, kb_line]
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, spd, extra_line]
 		return
 
 	# Default overview

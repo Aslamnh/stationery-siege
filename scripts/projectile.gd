@@ -12,6 +12,8 @@ var kind: int = ProjKind.PENCIL_LEAD
 var vel: Vector2 = Vector2.RIGHT * 120.0
 var damage: float = 5.0
 var knockback: float = 0.0
+var pierce_left: int = 1
+var hit_enemies: Array = []
 var life: float = 2.0
 var rot: float = 0.0
 var rot_speed: float = 0.0
@@ -23,7 +25,8 @@ func setup(
 	p_pos: Vector2,
 	p_vel: Vector2,
 	p_damage: float,
-	p_knockback: float = 0.0
+	p_knockback: float = 0.0,
+	p_pierce: int = 1
 ) -> void:
 	kind = p_kind
 	position = p_pos
@@ -31,6 +34,8 @@ func setup(
 	vel = p_vel
 	damage = p_damage
 	knockback = p_knockback
+	pierce_left = maxi(1, p_pierce)
+	hit_enemies.clear()
 	rot = vel.angle()
 	match kind:
 		ProjKind.PENCIL_LEAD:

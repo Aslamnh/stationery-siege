@@ -1,7 +1,7 @@
 class_name Player
 extends Node2D
 
-signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float)
+signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float, pierce: int)
 
 var move_speed: float = 68.0
 var aim_angle: float = 0.0
@@ -73,7 +73,7 @@ func _shoot() -> void:
 	for i in range(barrels):
 		var offset_idx := float(i) - float(barrels - 1) * 0.5
 		var spawn_pos := position + dir * 7.0 + perp * (offset_idx * spacing)
-		fired_projectile.emit(Projectile.ProjKind.PENCIL_LEAD, spawn_pos, dir * spd, dmg, 0.0)
+		fired_projectile.emit(Projectile.ProjKind.PENCIL_LEAD, spawn_pos, dir * spd, dmg, 0.0, 1)
 
 func _draw() -> void:
 	# Semi-transparent elliptical shadow for depth on desk

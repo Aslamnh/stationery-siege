@@ -445,9 +445,9 @@ func _on_defense_destroyed(item: DefenseItem) -> void:
 	item.queue_free()
 	_refresh_hud()
 
-func _on_spawn_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float) -> void:
+func _on_spawn_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float, pierce: int = 1) -> void:
 	var p := Projectile.new()
-	p.setup(kind, pos, vel, damage, knockback)
+	p.setup(kind, pos, vel, damage, knockback, pierce)
 	p.z_index = 4
 	add_child(p)
 	_projectiles.append(p)
@@ -652,16 +652,17 @@ func _process(delta: float) -> void:
 			_projectiles.remove_at(pi)
 			pi -= 1
 			continue
-		var hit := false
 		for e in _enemies:
-			if not is_instance_valid(e):
+			if not is_instance_valid(e) or e in p.hit_enemies:
 				continue
 			if e.get_hit_rect().grow(p.radius).has_point(p.position):
+				p.hit_enemies.append(e)
+				p.pierce_left -= 1
 				e.take_damage(p.damage, p.knockback)
 				_particles.spawn_burst(p.position, Color("#f1faee"), 4, 10.0, 28.0, 1, 0.2)
-				hit = true
-				break
-		if hit:
+				if p.pierce_left <= 0:
+					break
+		if p.pierce_left <= 0:
 			_projectiles.remove_at(pi)
 			p.queue_free()
 		pi -= 1

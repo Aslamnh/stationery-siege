@@ -1,7 +1,7 @@
 class_name DefenseItem
 extends Node2D
 
-signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float)
+signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float, pierce: int)
 signal destroyed(item: DefenseItem)
 
 var type: int = GameData.DefenseType.RAPID
@@ -46,6 +46,18 @@ func get_damage() -> float:
 func get_fire_rate() -> float:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]
 	return float(def.get("fire_rate", 0.0)) * (1.0 + 0.06 * level)
+
+func get_pierce() -> int:
+	if type == GameData.DefenseType.BALANCED:
+		var def: Dictionary = GameData.DEFENSE_DEFS[type]
+		return int(def.get("pierce", 2)) + int(floor(float(level) / 5.0))
+	return 1
+
+func get_knockback() -> float:
+	if type == GameData.DefenseType.HEAVY:
+		var def: Dictionary = GameData.DEFENSE_DEFS[type]
+		return float(def.get("knockback", 10.0)) + float(int(floor(float(level) / 5.0))) * 4.0
+	return 0.0
 
 func take_damage(amount: float) -> void:
 	hp -= amount
@@ -92,7 +104,8 @@ func _fire_sentry() -> void:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]
 	var spd := float(def.get("proj_speed", 100.0))
 	var dmg := get_damage()
-	var kb := float(def.get("knockback", 0.0))
+	var kb := get_knockback()
+	var pierce := get_pierce()
 	var proj_kind := Projectile.ProjKind.RAPID_CHIP
 	match type:
 		GameData.DefenseType.RAPID:
@@ -101,7 +114,7 @@ func _fire_sentry() -> void:
 			proj_kind = Projectile.ProjKind.PAPER_PIN
 		GameData.DefenseType.HEAVY:
 			proj_kind = Projectile.ProjKind.CONFETTI_SLUG
-	fired_projectile.emit(proj_kind, position + Vector2(6.0, 0.0), Vector2.RIGHT * spd, dmg, kb)
+	fired_projectile.emit(proj_kind, position + Vector2(6.0, 0.0), Vector2.RIGHT * spd, dmg, kb, pierce)
 
 func _draw() -> void:
 	if not is_floor_trap():
