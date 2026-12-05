@@ -7,6 +7,7 @@ signal destroyed(item: DefenseItem)
 var type: int = GameData.DefenseType.RAPID
 var grid_pos: Vector2i = Vector2i.ZERO
 var level: int = 0
+var purchase_cost: int = 0
 var hp: float = 45.0
 var max_hp: float = 45.0
 

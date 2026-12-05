@@ -7,6 +7,9 @@ enum Phase {
 	GAME_OVER,
 }
 
+const SLOT_DESTROY: int = 5
+const TOTAL_SLOTS: int = 6
+
 var phase: int = Phase.PREP
 var wave: int = 1
 var prep_timer: float = GameData.PREP_DURATION
@@ -15,6 +18,7 @@ var base_hp: int = GameData.INITIAL_BASE_HP
 var selected_slot: int = 0
 
 var defense_levels: Dictionary = {}
+var placed_counts: Dictionary = {}
 var _grid_items: Dictionary = {} # Vector2i -> DefenseItem
 var _enemies: Array[Enemy] = []
 var _projectiles: Array[Projectile] = []
@@ -25,14 +29,18 @@ var _player: Player
 var _particles: ParticleManager
 var _shop_ui: ShopUI
 var _hud_label: Label
+var _pause_btn: Button
 var _start_btn: Button
 var _slot_bar_label: Label
+var _prompt_label: Label
+var _pause_panel: Control
 var _game_over_panel: Control
 var _game_over_label: Label
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
 		defense_levels[dt] = 0
+		placed_counts[dt] = 0
 
 	_particles = ParticleManager.new()
 	_particles.z_index = 10
@@ -74,8 +82,20 @@ func _build_ui() -> void:
 	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(top_bg)
 
+	_pause_btn = Button.new()
+	_pause_btn.text = "PAUSE"
+	_pause_btn.position = Vector2(8, 4)
+	_pause_btn.size = Vector2(88, 32)
+	_pause_btn.add_theme_font_size_override("font_size", 28)
+	_pause_btn.focus_mode = Control.FOCUS_NONE
+	_pause_btn.pivot_offset = Vector2(44, 16)
+	_pause_btn.pressed.connect(_toggle_pause)
+	_pause_btn.mouse_entered.connect(func() -> void: _pause_btn.scale = Vector2(1.06, 1.06))
+	_pause_btn.mouse_exited.connect(func() -> void: _pause_btn.scale = Vector2.ONE)
+	ui_root.add_child(_pause_btn)
+
 	_hud_label = Label.new()
-	_hud_label.position = Vector2(14, 4)
+	_hud_label.position = Vector2(108, 4)
 	_hud_label.add_theme_font_size_override("font_size", 32)
 	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_hud_label)
@@ -92,6 +112,15 @@ func _build_ui() -> void:
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
 	ui_root.add_child(_start_btn)
 
+	# Interaction prompt label above bottom slot bar
+	_prompt_label = Label.new()
+	_prompt_label.position = Vector2(14, 570)
+	_prompt_label.size = Vector2(932, 30)
+	_prompt_label.add_theme_font_size_override("font_size", 28)
+	_prompt_label.add_theme_color_override("font_color", Color("#f4d58d"))
+	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.add_child(_prompt_label)
+
 	# Bottom Slot Bar
 	var bot_bg := ColorRect.new()
 	bot_bg.color = Color(0.08, 0.1, 0.14, 0.78)
@@ -102,7 +131,7 @@ func _build_ui() -> void:
 
 	_slot_bar_label = Label.new()
 	_slot_bar_label.position = Vector2(14, 606)
-	_slot_bar_label.add_theme_font_size_override("font_size", 32)
+	_slot_bar_label.add_theme_font_size_override("font_size", 28)
 	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_slot_bar_label)
 
@@ -111,6 +140,43 @@ func _build_ui() -> void:
 	_shop_ui.upgrade_requested.connect(_on_upgrade_requested)
 	_shop_ui.closed.connect(_close_shop)
 	ui_root.add_child(_shop_ui)
+
+	# Pause overlay
+	_pause_panel = Control.new()
+	_pause_panel.visible = false
+	_pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.add_child(_pause_panel)
+
+	var p_bg := ColorRect.new()
+	p_bg.color = Color(0, 0, 0, 0.65)
+	p_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_panel.add_child(p_bg)
+
+	var p_lbl := Label.new()
+	p_lbl.text = "PAUSED"
+	p_lbl.position = Vector2(280, 190)
+	p_lbl.size = Vector2(400, 60)
+	p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p_lbl.add_theme_font_size_override("font_size", 48)
+	_pause_panel.add_child(p_lbl)
+
+	var resume_btn := Button.new()
+	resume_btn.text = "RESUME"
+	resume_btn.position = Vector2(380, 280)
+	resume_btn.size = Vector2(200, 48)
+	resume_btn.add_theme_font_size_override("font_size", 32)
+	resume_btn.focus_mode = Control.FOCUS_NONE
+	resume_btn.pressed.connect(_toggle_pause)
+	_pause_panel.add_child(resume_btn)
+
+	var p_restart_btn := Button.new()
+	p_restart_btn.text = "RESTART"
+	p_restart_btn.position = Vector2(380, 344)
+	p_restart_btn.size = Vector2(200, 48)
+	p_restart_btn.add_theme_font_size_override("font_size", 32)
+	p_restart_btn.focus_mode = Control.FOCUS_NONE
+	p_restart_btn.pressed.connect(_restart_game)
+	_pause_panel.add_child(p_restart_btn)
 
 	# Game Over overlay
 	_game_over_panel = Control.new()
@@ -145,31 +211,58 @@ func handle_game_input(event: InputEvent) -> void:
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
-		if kc >= KEY_1 and kc <= KEY_5:
+		if kc == KEY_ESCAPE:
+			if _shop_ui.visible:
+				_close_shop()
+			else:
+				_toggle_pause()
+			return
+		if kc == KEY_P and not _shop_ui.visible:
+			_toggle_pause()
+			return
+
+	if get_tree().paused:
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = event.keycode
+		if kc >= KEY_1 and kc <= KEY_6:
 			selected_slot = kc - KEY_1
 			_refresh_hud()
-		elif kc == KEY_ESCAPE and _shop_ui.visible:
-			_close_shop()
 		elif kc == KEY_ENTER and phase == Phase.PREP and not _shop_ui.visible:
 			_start_wave()
 
+	if event.is_action_pressed("shop"):
+		if _shop_ui.visible:
+			_close_shop()
+		elif _player.is_in_shop_zone():
+			_open_shop()
+		return
+
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			selected_slot = (selected_slot - 1 + 5) % 5
+			selected_slot = (selected_slot - 1 + TOTAL_SLOTS) % TOTAL_SLOTS
 			_refresh_hud()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			selected_slot = (selected_slot + 1) % 5
+			selected_slot = (selected_slot + 1) % TOTAL_SLOTS
 			_refresh_hud()
 
 	if event.is_action_pressed("interact"):
 		if _shop_ui.visible:
-			_close_shop()
 			return
 		var mouse_tile := GameData.world_to_tile(get_global_mouse_position())
-		if _player.is_in_shop_zone() and (event is InputEventKey or mouse_tile.x == GameData.BASE_COL):
-			_open_shop()
+		if selected_slot == SLOT_DESTROY:
+			_try_sell_defense(mouse_tile)
 		else:
 			_try_place_defense(mouse_tile)
+
+func _toggle_pause() -> void:
+	if phase == Phase.GAME_OVER or _shop_ui.visible:
+		return
+	var next_paused := not get_tree().paused
+	get_tree().paused = next_paused
+	_pause_panel.visible = next_paused
+	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
 
 func _open_shop() -> void:
 	_shop_ui.refresh(
@@ -210,6 +303,11 @@ func _on_upgrade_requested(upgrade_id: String) -> void:
 	_open_shop()
 	_refresh_hud()
 
+func get_place_cost(def_type: int) -> int:
+	var base_cost := int(GameData.DEFENSE_DEFS[def_type]["cost"])
+	var count := int(placed_counts.get(def_type, 0))
+	return GameData.upgrade_cost(base_cost, count)
+
 func _try_place_defense(tile: Vector2i) -> void:
 	if tile.x < GameData.BUILD_MIN_COL or tile.x > GameData.BUILD_MAX_COL:
 		return
@@ -220,13 +318,15 @@ func _try_place_defense(tile: Vector2i) -> void:
 
 	var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
 	var def: Dictionary = GameData.DEFENSE_DEFS[def_type]
-	var cost := int(def["cost"])
+	var cost := get_place_cost(def_type)
 	if paperclips < cost:
 		return
 
 	paperclips -= cost
+	placed_counts[def_type] = int(placed_counts.get(def_type, 0)) + 1
 	var item := DefenseItem.new()
 	item.setup(def_type, tile, int(defense_levels[def_type]))
+	item.purchase_cost = cost
 	item.fired_projectile.connect(_on_spawn_projectile)
 	item.destroyed.connect(_on_defense_destroyed)
 	add_child(item)
@@ -234,11 +334,25 @@ func _try_place_defense(tile: Vector2i) -> void:
 	_particles.spawn_burst(item.position, def["color"], 6, 12.0, 32.0, 1, 0.25)
 	_refresh_hud()
 
+func _try_sell_defense(tile: Vector2i) -> void:
+	if not _grid_items.has(tile):
+		return
+	var item: DefenseItem = _grid_items[tile]
+	var refund := int(floor(float(item.purchase_cost) * 0.5))
+	paperclips += refund
+	placed_counts[item.type] = maxi(0, int(placed_counts.get(item.type, 0)) - 1)
+	_particles.spawn_burst(item.position, Color("#f4d58d"), 8, 12.0, 36.0, 2, 0.3)
+	_grid_items.erase(tile)
+	item.queue_free()
+	_refresh_hud()
+
 func _on_defense_destroyed(item: DefenseItem) -> void:
 	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.BARRIER else Color("#adb5bd")
 	_particles.spawn_burst(item.position, burst_c, 10, 15.0, 45.0, 2, 0.35)
+	placed_counts[item.type] = maxi(0, int(placed_counts.get(item.type, 0)) - 1)
 	_grid_items.erase(item.grid_pos)
 	item.queue_free()
+	_refresh_hud()
 
 func _on_spawn_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float) -> void:
 	var p := Projectile.new()
@@ -324,7 +438,11 @@ func _restart_game() -> void:
 	_player.position = Vector2(28, 64)
 	for dt in GameData.DEFENSE_ORDER:
 		defense_levels[dt] = 0
+		placed_counts[dt] = 0
 	phase = Phase.PREP
+	get_tree().paused = false
+	_pause_panel.visible = false
+	_pause_btn.text = "PAUSE"
 	_game_over_panel.visible = false
 	_start_btn.visible = true
 	_refresh_hud()
@@ -402,19 +520,51 @@ func _process(delta: float) -> void:
 			p.queue_free()
 		pi -= 1
 
+	_update_prompt()
 	queue_redraw()
+
+func _update_prompt() -> void:
+	if phase == Phase.GAME_OVER or get_tree().paused:
+		_prompt_label.text = ""
+		return
+	if _shop_ui.visible:
+		_prompt_label.text = "(B / ESC) Close Shop"
+		return
+
+	var hints: PackedStringArray = []
+	if _player.is_in_shop_zone():
+		hints.append("(B) Buy / Shop")
+
+	var tile := GameData.world_to_tile(get_global_mouse_position())
+	if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
+		if selected_slot == SLOT_DESTROY:
+			if _grid_items.has(tile):
+				var item: DefenseItem = _grid_items[tile]
+				var refund := int(floor(float(item.purchase_cost) * 0.5))
+				hints.append("(F / RMB) Sell +%d Clips" % refund)
+		else:
+			if not _grid_items.has(tile):
+				var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
+				var cost := get_place_cost(def_type)
+				if paperclips >= cost:
+					hints.append("(F / RMB) Place (%d Clips)" % cost)
+				else:
+					hints.append("Need %d Clips to Place" % cost)
+
+	_prompt_label.text = "  |  ".join(hints)
 
 func _refresh_hud() -> void:
 	var phase_str := "PREP %.0fs" % ceilf(prep_timer) if phase == Phase.PREP else "WAVE %d" % wave
-	var shop_hint := " [E:Shop]" if _player.is_in_shop_zone() else ""
-	_hud_label.text = "HP:%d  Clips:%d  W%d  %s%s" % [base_hp, paperclips, wave, phase_str, shop_hint]
+	_hud_label.text = "HP:%d  Clips:%d  W%d  %s" % [base_hp, paperclips, wave, phase_str]
 
 	var parts: PackedStringArray = []
 	for i in range(GameData.DEFENSE_ORDER.size()):
 		var dt: int = GameData.DEFENSE_ORDER[i]
 		var def: Dictionary = GameData.DEFENSE_DEFS[dt]
 		var prefix := ">" if i == selected_slot else ""
-		parts.append("%s%d:%s(%d)" % [prefix, i + 1, def["short"], int(def["cost"])])
+		parts.append("%s%d:%s(%d)" % [prefix, i + 1, def["short"], get_place_cost(dt)])
+	var sell_prefix := ">" if selected_slot == SLOT_DESTROY else ""
+	parts.append("%s6:SELL" % sell_prefix)
 	_slot_bar_label.text = " ".join(parts)
 
 func _draw() -> void:
@@ -437,12 +587,17 @@ func _draw() -> void:
 		var y := r * GameData.TILE_SIZE
 		draw_line(Vector2(0, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
 
-	# Hovered buildable tile highlight
+	# Hovered buildable / sellable tile highlight
 	if phase != Phase.GAME_OVER and not _shop_ui.visible:
 		var tile := GameData.world_to_tile(get_global_mouse_position())
 		if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
-			var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
-			var cost := int(GameData.DEFENSE_DEFS[def_type]["cost"])
-			var can_place := not _grid_items.has(tile) and paperclips >= cost
-			var hl_color := Color(0.3, 0.9, 0.4, 0.28) if can_place else Color(0.95, 0.25, 0.25, 0.28)
+			var hl_color: Color
+			if selected_slot == SLOT_DESTROY:
+				var can_sell := _grid_items.has(tile)
+				hl_color = Color(1.0, 0.75, 0.15, 0.36) if can_sell else Color(0.6, 0.6, 0.6, 0.16)
+			else:
+				var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
+				var cost := get_place_cost(def_type)
+				var can_place := not _grid_items.has(tile) and paperclips >= cost
+				hl_color = Color(0.3, 0.9, 0.4, 0.28) if can_place else Color(0.95, 0.25, 0.25, 0.28)
 			draw_rect(Rect2(tile.x * GameData.TILE_SIZE, tile.y * GameData.TILE_SIZE, GameData.TILE_SIZE, GameData.TILE_SIZE), hl_color)

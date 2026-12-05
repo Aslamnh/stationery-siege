@@ -1,6 +1,12 @@
 extends Control
 
 @onready var _main: Main = $SubViewportContainer/SubViewport/Main
+@onready var _ui_layer: CanvasLayer = $UILayer
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if is_instance_valid(_ui_layer):
+		_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(_main):
