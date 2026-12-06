@@ -264,7 +264,8 @@ func _update_stats_panel() -> void:
 				"Tick Dmg: %.1f -> %.1f\n" +
 				"Tick Rate: %.2f -> %.2f/s\n" +
 				"DPS: %.1f -> %.1f\n" +
-				"Slow: %d%%"
+				"Slow: %d%%\n\n" +
+				"Role:\n  Floor trap: slows &\n  deals periodic damage"
 			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_pct]
 		else:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
@@ -277,16 +278,20 @@ func _update_stats_panel() -> void:
 			var dps_nxt := dmg_nxt * rate_nxt * float(proj_nxt)
 			var spd := int(def.get("proj_speed", 100))
 			var extra_line := ""
+			var role_text := ""
 			if def_type == GameData.DefenseType.RAPID:
 				extra_line = "\nProjectiles: %d -> %d" % [proj_cur, proj_nxt]
+				role_text = "\n\nRole:\n  Rapid-fire swarmer killer\n  +1 proj every 10 levels"
 			elif def_type == GameData.DefenseType.BALANCED:
 				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
 				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
 				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
+				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce every 5 levels"
 			elif def_type == GameData.DefenseType.HEAVY:
 				var kb_cur := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv) / 5.0))) * 4.0))
 				var kb_nxt := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv + 1) / 5.0))) * 4.0))
 				extra_line = "\nKnockback: %d -> %d px" % [kb_cur, kb_nxt]
+				role_text = "\n\nRole:\n  Heavy tank/boss breaker\n  +knockback every 5 levels"
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
@@ -294,8 +299,8 @@ func _update_stats_panel() -> void:
 				"Damage: %.1f -> %.1f\n" +
 				"Fire Rate: %.2f -> %.2f/s\n" +
 				"DPS: %.1f -> %.1f\n" +
-				"Proj Speed: %d px/s%s"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, spd, extra_line]
+				"Proj Speed: %d px/s%s%s"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, spd, extra_line, role_text]
 		return
 
 	# Default overview
