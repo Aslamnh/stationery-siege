@@ -60,6 +60,11 @@ var _game_over_panel: Control
 var _game_over_label: Label
 var _crosshair_tex: ImageTexture
 var _blur_mat: ShaderMaterial
+var _tex_base_shop: Texture2D
+var _tex_border_box: Texture2D
+var _tex_tile_floor: Texture2D
+var _tex_tile_top_shadow: Texture2D
+var _tex_place_hl: Texture2D
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
@@ -75,6 +80,12 @@ func _ready() -> void:
 	_player.z_index = 5
 	_player.fired_projectile.connect(_on_spawn_projectile)
 	add_child(_player)
+
+	_tex_base_shop = load("res://assets/env/base_shop.png")
+	_tex_border_box = load("res://assets/env/border_box.png")
+	_tex_tile_floor = load("res://assets/env/tile_floor.png")
+	_tex_tile_top_shadow = load("res://assets/env/tile_top_shadow.png")
+	_tex_place_hl = load("res://assets/env/placement_highlight.png")
 
 	_crosshair_tex = _create_crosshair_texture()
 	_build_ui()
@@ -1191,42 +1202,49 @@ func _draw() -> void:
 	var play_y := GameData.PLAYABLE_MIN_ROW * ts
 	var play_h := (GameData.PLAYABLE_MAX_ROW - GameData.PLAYABLE_MIN_ROW + 1) * ts
 
-	# Desk surface background
-	draw_rect(Rect2(0, 0, GameData.VIEWPORT_W, GameData.VIEWPORT_H), Color("#d4a373"))
+	# Base background fill
+	draw_rect(Rect2(0, 0, GameData.VIEWPORT_W, GameData.VIEWPORT_H), Color("#2b1d17"))
 
-	# Base / Shop sprite area (Cols 0..1)
-	var base_w := (GameData.BASE_END_COL + 1) * ts
-	draw_rect(Rect2(0, play_y, base_w, play_h), Color("#3d405b"))
-	draw_rect(Rect2(3, play_y + 6, base_w - 6, play_h - 12), Color("#4a4e69"))
-	draw_line(Vector2(base_w, play_y), Vector2(base_w, play_y + play_h), Color("#e9c46a"), 1.0)
+	# Left 3x8 Base & Shop sprite (Cols 0..2, Rows 2..9)
+	if _tex_base_shop != null:
+		draw_texture_rect(_tex_base_shop, Rect2(0, play_y, 3 * ts, play_h), false)
+	else:
+		var base_w := (GameData.BASE_END_COL + 1) * ts
+		draw_rect(Rect2(0, play_y, base_w, play_h), Color("#3d405b"))
 
-	# Green Shop Interaction Zone (Col 2)
-	var shop_x := GameData.SHOP_ZONE_COL * ts
-	draw_rect(Rect2(shop_x, play_y, ts, play_h), Color(0.22, 0.72, 0.36, 0.48))
-	draw_rect(Rect2(shop_x, play_y, ts, play_h), Color("#52b788"), false, 1.0)
+	# Playable floor tiles (Cols 3..15, Rows 2..9)
+	for r in range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW + 1):
+		var floor_tex := _tex_tile_top_shadow if r == GameData.PLAYABLE_MIN_ROW else _tex_tile_floor
+		for c in range(GameData.BUILD_MIN_COL, GameData.GRID_COLS):
+			var tile_rect := Rect2(c * ts, r * ts, ts, ts)
+			if floor_tex != null:
+				draw_texture_rect(floor_tex, tile_rect, false)
+			else:
+				draw_rect(tile_rect, Color("#d4a373"))
 
-	# Enemy entry / no-build columns (Cols 13..15)
+	# Unplaceable right-side gray filter (Cols 13..15, Rows 2..9)
 	var spawn_x := GameData.SPAWN_MIN_COL * ts
-	draw_rect(Rect2(spawn_x, play_y, GameData.VIEWPORT_W - spawn_x, play_h), Color("#bc8a5f"))
+	draw_rect(Rect2(spawn_x, play_y, GameData.VIEWPORT_W - spawn_x, play_h), Color(0.14, 0.14, 0.18, 0.30))
 
-	# Playable 16x8 Grid lines
+	# Subtle grid lines on buildable & spawn tiles
 	for c in range(GameData.BUILD_MIN_COL, GameData.GRID_COLS):
 		var x := c * ts
-		draw_line(Vector2(x, play_y), Vector2(x, play_y + play_h), Color(0, 0, 0, 0.1), 1.0)
+		draw_line(Vector2(x, play_y), Vector2(x, play_y + play_h), Color(0, 0, 0, 0.08), 1.0)
 	for r in range(GameData.PLAYABLE_MIN_ROW + 1, GameData.PLAYABLE_MAX_ROW + 1):
 		var y := r * ts
-		draw_line(Vector2(base_w, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
+		draw_line(Vector2(GameData.BUILD_MIN_COL * ts, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.08), 1.0)
 
-	# Top 2 rows & Bottom 2 rows inaccessible barrier blocks
+	# Top 2 rows (y-6 offset) & Bottom 2 rows 16x22 border boxes
 	for r in range(GameData.GRID_ROWS):
 		if GameData.is_playable_row(r):
 			continue
+		var by := r * ts - 6 if r < GameData.PLAYABLE_MIN_ROW else r * ts
 		for c in range(GameData.GRID_COLS):
 			var bx := c * ts
-			var by := r * ts
-			draw_rect(Rect2(bx, by, ts, ts), Color("#5c4033"))
-			draw_rect(Rect2(bx + 1, by + 1, ts - 2, ts - 2), Color("#6f4e37"))
-			draw_rect(Rect2(bx + 2, by + 2, ts - 4, 2), Color("#8b634b"))
+			if _tex_border_box != null:
+				draw_texture_rect(_tex_border_box, Rect2(bx, by, 16, 22), false)
+			else:
+				draw_rect(Rect2(bx, r * ts, ts, ts), Color("#5c4033"))
 
 	# Glue repair streams
 	for gs in _glue_streams:
@@ -1237,19 +1255,23 @@ func _draw() -> void:
 	if phase != Phase.GAME_OVER and not _shop_ui.visible and selected_slot != -1:
 		var tile := GameData.world_to_tile(get_global_mouse_position())
 		if GameData.is_buildable_tile(tile):
-			var hl_color: Color
+			var tile_rect := Rect2(tile.x * ts, tile.y * ts, ts, ts)
+			var tint: Color
 			if selected_slot == SLOT_DESTROY:
 				var can_sell := _grid_items.has(tile)
-				hl_color = Color(1.0, 0.75, 0.15, 0.36) if can_sell else Color(0.6, 0.6, 0.6, 0.16)
+				tint = Color(1.0, 0.8, 0.2, 0.72) if can_sell else Color(0.6, 0.6, 0.6, 0.35)
 			else:
 				var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
 				var cost := get_place_cost(def_type)
 				var can_place := not _grid_items.has(tile) and paperclips >= cost
-				hl_color = Color(0.3, 0.9, 0.4, 0.28) if can_place else Color(0.95, 0.25, 0.25, 0.28)
+				tint = Color(1.0, 1.0, 1.0, 0.68) if can_place else Color(1.0, 0.3, 0.3, 0.68)
 				if def_type == GameData.DefenseType.REPAIR:
 					var r := 1 + int(floor(float(defense_levels.get(GameData.DefenseType.REPAIR, 0)) / 10.0))
-					var rx := (tile.x - r) * GameData.TILE_SIZE
-					var ry := (tile.y - r) * GameData.TILE_SIZE
-					var rw := (2 * r + 1) * GameData.TILE_SIZE
+					var rx := (tile.x - r) * ts
+					var ry := (tile.y - r) * ts
+					var rw := (2 * r + 1) * ts
 					draw_rect(Rect2(rx, ry, rw, rw), Color(0.28, 0.79, 0.89, 0.55), false, 1.0)
-			draw_rect(Rect2(tile.x * GameData.TILE_SIZE, tile.y * GameData.TILE_SIZE, GameData.TILE_SIZE, GameData.TILE_SIZE), hl_color)
+			if _tex_place_hl != null:
+				draw_texture_rect(_tex_place_hl, tile_rect, false, tint)
+			else:
+				draw_rect(tile_rect, tint)
