@@ -294,6 +294,9 @@ func _update_stats_panel() -> void:
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
+			if def_type == GameData.DefenseType.BALANCED:
+				dmg_cur *= pow(1.8, int(floor(float(lv) / 10.0)))
+				dmg_nxt *= pow(1.8, int(floor(float(lv + 1) / 10.0)))
 			var proj_cur := 1 + int(floor(float(lv) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
 			var proj_nxt := 1 + int(floor(float(lv + 1) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
 			var dps_cur := dmg_cur * rate_cur * float(proj_cur)
@@ -308,7 +311,7 @@ func _update_stats_panel() -> void:
 				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
 				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
 				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
-				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce every 5 levels"
+				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce / 5 lv\n  +80% dmg / 10 lv"
 			elif def_type == GameData.DefenseType.HEAVY:
 				var kb_cur := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv) / 5.0))) * 4.0))
 				var kb_nxt := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv + 1) / 5.0))) * 4.0))

@@ -42,7 +42,11 @@ func apply_upgrade_level(new_level: int) -> void:
 
 func get_damage() -> float:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]
-	return float(def.get("damage", 0.0)) * (1.0 + 0.22 * level)
+	var dmg := float(def.get("damage", 0.0)) * (1.0 + 0.22 * level)
+	if type == GameData.DefenseType.BALANCED:
+		var tier := int(floor(float(level) / 10.0))
+		dmg *= pow(1.8, tier)
+	return dmg
 
 func get_fire_rate() -> float:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]
