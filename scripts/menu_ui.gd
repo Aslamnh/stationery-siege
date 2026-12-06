@@ -213,7 +213,7 @@ func _build_diff_page() -> void:
 		Color("#697068"),
 		Color.WHITE,
 		"Normal",
-		"The classic Stationery Siege experience.\n\nBalanced waves and standard 5-wave enemy scaling.",
+		"The classic Stationery Siege experience.\n\nBalanced waves with normal enemy scaling.",
 		GameData.Difficulty.NORMAL
 	))
 

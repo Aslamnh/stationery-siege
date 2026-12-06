@@ -55,6 +55,7 @@ var _tile_prompt_label: Label
 var _shop_prompt_label: Label
 var _pause_panel: Control
 var _pause_score_label: Label
+var _confirm_menu_panel: PanelContainer
 var _game_over_panel: Control
 var _game_over_label: Label
 var _crosshair_tex: ImageTexture
@@ -364,8 +365,53 @@ func _build_ui() -> void:
 	p_menu_btn.size = Vector2(200, 48)
 	p_menu_btn.add_theme_font_size_override("font_size", 32)
 	p_menu_btn.focus_mode = Control.FOCUS_NONE
-	p_menu_btn.pressed.connect(_return_to_menu)
+	p_menu_btn.pressed.connect(func() -> void: _confirm_menu_panel.visible = true)
 	_pause_panel.add_child(p_menu_btn)
+
+	# Warning confirmation box before returning to Main Menu
+	_confirm_menu_panel = PanelContainer.new()
+	_confirm_menu_panel.visible = false
+	_confirm_menu_panel.position = Vector2(242, 230)
+	_confirm_menu_panel.size = Vector2(540, 270)
+	var cstyle := StyleBoxFlat.new()
+	cstyle.bg_color = Color("#1d2432")
+	cstyle.border_color = Color("#e63946")
+	cstyle.set_border_width_all(3)
+	cstyle.set_content_margin_all(20)
+	_confirm_menu_panel.add_theme_stylebox_override("panel", cstyle)
+	_pause_panel.add_child(_confirm_menu_panel)
+
+	var c_vbox := VBoxContainer.new()
+	c_vbox.add_theme_constant_override("separation", 18)
+	_confirm_menu_panel.add_child(c_vbox)
+
+	var c_lbl := Label.new()
+	c_lbl.text = "Progress is only saved after\ncompleting a wave.\nUnsaved progress in the current\nwave will be lost. Return?"
+	c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c_lbl.add_theme_font_size_override("font_size", 26)
+	c_lbl.add_theme_color_override("font_color", Color("#f1faee"))
+	c_vbox.add_child(c_lbl)
+
+	var c_btns := HBoxContainer.new()
+	c_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	c_btns.add_theme_constant_override("separation", 24)
+	c_vbox.add_child(c_btns)
+
+	var c_yes := Button.new()
+	c_yes.text = "YES"
+	c_yes.custom_minimum_size = Vector2(140, 44)
+	c_yes.add_theme_font_size_override("font_size", 28)
+	c_yes.focus_mode = Control.FOCUS_NONE
+	c_yes.pressed.connect(_return_to_menu)
+	c_btns.add_child(c_yes)
+
+	var c_no := Button.new()
+	c_no.text = "CANCEL"
+	c_no.custom_minimum_size = Vector2(140, 44)
+	c_no.add_theme_font_size_override("font_size", 28)
+	c_no.focus_mode = Control.FOCUS_NONE
+	c_no.pressed.connect(func() -> void: _confirm_menu_panel.visible = false)
+	c_btns.add_child(c_no)
 
 	# Game Over overlay
 	_game_over_panel = Control.new()
@@ -467,6 +513,7 @@ func _toggle_pause() -> void:
 	get_tree().paused = next_paused
 	_pause_score_label.text = "Score: %d" % score
 	_pause_panel.visible = next_paused
+	_confirm_menu_panel.visible = false
 	_pause_btn.text = "RESUME" if next_paused else "PAUSE"
 	_update_cursor()
 
@@ -907,10 +954,9 @@ func _place_demo_item(def_type: int, tile: Vector2i, lv: int) -> void:
 	_grid_items[tile] = item
 
 func _return_to_menu() -> void:
-	if phase != Phase.GAME_OVER:
-		_save_current_game()
-	else:
+	if phase == Phase.GAME_OVER:
 		SaveManager.delete_slot(current_slot)
+	_confirm_menu_panel.visible = false
 	_menu_ui.open_menu()
 	_start_demo_mode()
 
