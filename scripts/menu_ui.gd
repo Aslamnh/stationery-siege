@@ -152,8 +152,8 @@ func _refresh_save_slots() -> void:
 			var w: int = int(data.get("wave", 1))
 			var sc: int = int(data.get("score", 0))
 			var clips: int = int(data.get("paperclips", 60))
-			btn.text = "Slot %d  |  %s\nWave %d  |  Score: %d  |  Clips: %d" % [i + 1, diff_name, w, sc, clips]
-			btn.add_theme_font_size_override("font_size", 26)
+			btn.text = "Slot %d | %s\nW%d | Sc:%d | C:%d" % [i + 1, diff_name, w, sc, clips]
+			btn.add_theme_font_size_override("font_size", 32)
 			btn.add_theme_color_override("font_color", Color("#f1faee"))
 			btn.pressed.connect(func() -> void:
 				visible = false
@@ -162,9 +162,9 @@ func _refresh_save_slots() -> void:
 
 			var del_btn := Button.new()
 			del_btn.text = "DEL"
-			del_btn.position = Vector2(486, 34)
-			del_btn.size = Vector2(58, 36)
-			del_btn.add_theme_font_size_override("font_size", 22)
+			del_btn.position = Vector2(478, 34)
+			del_btn.size = Vector2(68, 36)
+			del_btn.add_theme_font_size_override("font_size", 32)
 			del_btn.focus_mode = Control.FOCUS_NONE
 			del_btn.pressed.connect(func() -> void:
 				SaveManager.delete_slot(i)
@@ -193,10 +193,10 @@ func _build_diff_page() -> void:
 
 	var title := Label.new()
 	title.text = "Select Difficulty"
-	title.position = Vector2(262, 100)
-	title.size = Vector2(500, 50)
+	title.position = Vector2(262, 96)
+	title.size = Vector2(500, 52)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_font_size_override("font_size", 48)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	title.add_theme_constant_override("outline_size", 5)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -209,7 +209,7 @@ func _build_diff_page() -> void:
 	_diff_page.add_child(line)
 
 	_diff_page.add_child(_make_diff_card(
-		Vector2(194, 210),
+		Vector2(142, 190),
 		Color("#697068"),
 		Color.WHITE,
 		"Normal",
@@ -218,11 +218,11 @@ func _build_diff_page() -> void:
 	))
 
 	_diff_page.add_child(_make_diff_card(
-		Vector2(540, 210),
+		Vector2(532, 190),
 		Color("#a63a2b"),
 		Color("#ffccd5"),
 		"Hard",
-		"For seasoned defenders:\n- Increased enemy scaling\n- Unique enemy attributes\n- Faster Scissors\n- Knockback-resistant Tanks\n- Agile, unstoppable Boss",
+		"For seasoned defenders:\n- Increased scaling\n- Unique enemy traits\n- Faster Scissors\n- Knockback-res Tanks\n- Agile, heavy Boss",
 		GameData.Difficulty.HARD
 	))
 
@@ -236,9 +236,9 @@ func _make_diff_card(
 ) -> Button:
 	var card := Button.new()
 	card.position = pos
-	card.size = Vector2(290, 390)
+	card.size = Vector2(350, 440)
 	card.focus_mode = Control.FOCUS_NONE
-	card.pivot_offset = Vector2(145, 195)
+	card.pivot_offset = Vector2(175, 220)
 	card.mouse_entered.connect(func() -> void: card.scale = Vector2(1.03, 1.03))
 	card.mouse_exited.connect(func() -> void: card.scale = Vector2.ONE)
 
@@ -269,7 +269,7 @@ func _make_diff_card(
 	var lbl := Label.new()
 	lbl.text = heading_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 40)
+	lbl.add_theme_font_size_override("font_size", 48)
 	lbl.add_theme_color_override("font_color", title_color)
 	lbl.add_theme_constant_override("outline_size", 4)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -285,11 +285,11 @@ func _make_diff_card(
 
 	var desc := Label.new()
 	desc.text = desc_text
-	desc.custom_minimum_size = Vector2(246, 0)
+	desc.custom_minimum_size = Vector2(306, 0)
 	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 22)
+	desc.add_theme_font_size_override("font_size", 32)
 	desc.add_theme_color_override("font_color", Color("#f1faee"))
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(desc)
@@ -312,10 +312,10 @@ func _build_options_page() -> void:
 
 	var title := Label.new()
 	title.text = "Options"
-	title.position = Vector2(312, 100)
-	title.size = Vector2(400, 50)
+	title.position = Vector2(312, 96)
+	title.size = Vector2(400, 52)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_font_size_override("font_size", 48)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	title.add_theme_constant_override("outline_size", 5)
 	title.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -329,9 +329,9 @@ func _build_options_page() -> void:
 
 	_fullscreen_btn = Button.new()
 	_fullscreen_btn.text = "Display: Windowed (1024x768)"
-	_fullscreen_btn.position = Vector2(262, 220)
-	_fullscreen_btn.size = Vector2(500, 52)
-	_fullscreen_btn.add_theme_font_size_override("font_size", 28)
+	_fullscreen_btn.position = Vector2(212, 210)
+	_fullscreen_btn.size = Vector2(600, 52)
+	_fullscreen_btn.add_theme_font_size_override("font_size", 32)
 	_fullscreen_btn.focus_mode = Control.FOCUS_NONE
 	_fullscreen_btn.pressed.connect(func() -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -348,14 +348,14 @@ func _build_options_page() -> void:
 	controls_lbl.text = (
 		"Controls:\n" +
 		"  WASD / Arrows : Move\n" +
-		"  Left Click / Space : Shoot\n" +
-		"  1 - 7 / Scroll : Select Slot / Sell\n" +
-		"  F / Right Click : Place / Sell Building\n" +
-		"  B : Open Base Shop (in Green Zone)\n" +
+		"  LMB / Space : Shoot\n" +
+		"  1 - 7 / Scroll : Slot / Sell\n" +
+		"  F / RMB : Place / Sell\n" +
+		"  B : Base Shop (Green Zone)\n" +
 		"  P / ESC : Pause"
 	)
-	controls_lbl.position = Vector2(262, 310)
-	controls_lbl.size = Vector2(500, 280)
-	controls_lbl.add_theme_font_size_override("font_size", 26)
+	controls_lbl.position = Vector2(212, 290)
+	controls_lbl.size = Vector2(600, 340)
+	controls_lbl.add_theme_font_size_override("font_size", 32)
 	controls_lbl.add_theme_color_override("font_color", Color("#f1faee"))
 	_options_page.add_child(controls_lbl)

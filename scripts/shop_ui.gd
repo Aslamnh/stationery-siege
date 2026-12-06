@@ -27,13 +27,13 @@ func _ready() -> void:
 
 	# Left Panel: Shop (horizontally left, vertically centered)
 	_panel = PanelContainer.new()
-	_panel.position = Vector2(24, 140)
-	_panel.size = Vector2(560, 488)
+	_panel.position = Vector2(24, 104)
+	_panel.size = Vector2(560, 560)
 	_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#e9c46a")))
 	add_child(_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 7)
+	vbox.add_theme_constant_override("separation", 6)
 	_panel.add_child(vbox)
 
 	# Header
@@ -67,7 +67,7 @@ func _ready() -> void:
 
 	_barrel_label = Label.new()
 	_barrel_label.text = "Barrels: 1 (Next +1 at Lv 10)"
-	_barrel_label.add_theme_font_size_override("font_size", 24)
+	_barrel_label.add_theme_font_size_override("font_size", 32)
 	_barrel_label.add_theme_color_override("font_color", Color("#f4a261"))
 	vbox.add_child(_barrel_label)
 
@@ -78,13 +78,13 @@ func _ready() -> void:
 
 	# Right Panel: Live Stats & Upgrade Preview
 	_stats_panel = PanelContainer.new()
-	_stats_panel.position = Vector2(600, 140)
-	_stats_panel.size = Vector2(400, 488)
+	_stats_panel.position = Vector2(600, 104)
+	_stats_panel.size = Vector2(400, 560)
 	_stats_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#a8dadc")))
 	add_child(_stats_panel)
 
 	var stats_vbox := VBoxContainer.new()
-	stats_vbox.add_theme_constant_override("separation", 12)
+	stats_vbox.add_theme_constant_override("separation", 10)
 	_stats_panel.add_child(stats_vbox)
 
 	_stats_title = Label.new()
@@ -96,7 +96,7 @@ func _ready() -> void:
 	_stats_body = Label.new()
 	_stats_body.text = ""
 	_stats_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stats_body.add_theme_font_size_override("font_size", 24)
+	_stats_body.add_theme_font_size_override("font_size", 32)
 	_stats_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stats_vbox.add_child(_stats_body)
 
@@ -116,15 +116,15 @@ func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> 
 
 	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 32)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(lbl)
 
 	var btn := _make_btn("Lv 0 | 10", func() -> void:
 		upgrade_requested.emit(id)
 	)
-	btn.custom_minimum_size = Vector2(180, 30)
-	btn.pivot_offset = Vector2(90, 15)
+	btn.custom_minimum_size = Vector2(180, 34)
+	btn.pivot_offset = Vector2(90, 17)
 	btn.mouse_entered.connect(func() -> void: _set_hovered(id))
 	row.add_child(btn)
 	_buttons[id] = btn
@@ -132,7 +132,7 @@ func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> 
 func _make_btn(text: String, on_press: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.add_theme_font_size_override("font_size", 24)
+	btn.add_theme_font_size_override("font_size", 32)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(on_press)
 	btn.mouse_entered.connect(func() -> void:

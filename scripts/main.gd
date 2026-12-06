@@ -155,6 +155,7 @@ func _build_ui() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var font := load("res://assets/fonts/monogram-extended.ttf") as FontFile
 	if font != null:
+		font.hinting = TextServer.HINTING_NONE
 		font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 		font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 		var theme := Theme.new()
@@ -180,26 +181,26 @@ func _build_ui() -> void:
 	_pause_btn = Button.new()
 	_pause_btn.text = "PAUSE"
 	_pause_btn.position = Vector2(8, 4)
-	_pause_btn.size = Vector2(88, 32)
-	_pause_btn.add_theme_font_size_override("font_size", 28)
+	_pause_btn.size = Vector2(96, 32)
+	_pause_btn.add_theme_font_size_override("font_size", 32)
 	_pause_btn.focus_mode = Control.FOCUS_NONE
-	_pause_btn.pivot_offset = Vector2(44, 16)
+	_pause_btn.pivot_offset = Vector2(48, 16)
 	_pause_btn.pressed.connect(_toggle_pause)
 	_pause_btn.mouse_entered.connect(func() -> void: _pause_btn.scale = Vector2(1.06, 1.06))
 	_pause_btn.mouse_exited.connect(func() -> void: _pause_btn.scale = Vector2.ONE)
 	_hud_root.add_child(_pause_btn)
 
 	_hud_label = Label.new()
-	_hud_label.position = Vector2(108, 4)
+	_hud_label.position = Vector2(114, 4)
 	_hud_label.add_theme_font_size_override("font_size", 32)
 	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_hud_label)
 
 	_speed_btn = Button.new()
 	_speed_btn.text = "1x"
-	_speed_btn.position = Vector2(700, 4)
+	_speed_btn.position = Vector2(684, 4)
 	_speed_btn.size = Vector2(80, 32)
-	_speed_btn.add_theme_font_size_override("font_size", 28)
+	_speed_btn.add_theme_font_size_override("font_size", 32)
 	_speed_btn.focus_mode = Control.FOCUS_NONE
 	_speed_btn.pivot_offset = Vector2(40, 16)
 	_speed_btn.pressed.connect(_cycle_speed)
@@ -209,11 +210,11 @@ func _build_ui() -> void:
 
 	_auto_skip_btn = Button.new()
 	_auto_skip_btn.text = "AUTO:OFF"
-	_auto_skip_btn.position = Vector2(788, 4)
-	_auto_skip_btn.size = Vector2(124, 32)
-	_auto_skip_btn.add_theme_font_size_override("font_size", 26)
+	_auto_skip_btn.position = Vector2(772, 4)
+	_auto_skip_btn.size = Vector2(140, 32)
+	_auto_skip_btn.add_theme_font_size_override("font_size", 32)
 	_auto_skip_btn.focus_mode = Control.FOCUS_NONE
-	_auto_skip_btn.pivot_offset = Vector2(62, 16)
+	_auto_skip_btn.pivot_offset = Vector2(70, 16)
 	_auto_skip_btn.pressed.connect(_toggle_auto_skip)
 	_auto_skip_btn.mouse_entered.connect(func() -> void: _auto_skip_btn.scale = Vector2(1.06, 1.06))
 	_auto_skip_btn.mouse_exited.connect(func() -> void: _auto_skip_btn.scale = Vector2.ONE)
@@ -222,20 +223,20 @@ func _build_ui() -> void:
 	_start_btn = Button.new()
 	_start_btn.text = "SKIP"
 	_start_btn.position = Vector2(920, 4)
-	_start_btn.size = Vector2(90, 32)
-	_start_btn.add_theme_font_size_override("font_size", 30)
+	_start_btn.size = Vector2(92, 32)
+	_start_btn.add_theme_font_size_override("font_size", 32)
 	_start_btn.focus_mode = Control.FOCUS_NONE
-	_start_btn.pivot_offset = Vector2(45, 16)
+	_start_btn.pivot_offset = Vector2(46, 16)
 	_start_btn.pressed.connect(_start_wave)
 	_start_btn.mouse_entered.connect(func() -> void: _start_btn.scale = Vector2(1.06, 1.06))
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
 	_hud_root.add_child(_start_btn)
 
 	_enemies_left_label = Label.new()
-	_enemies_left_label.position = Vector2(700, 44)
-	_enemies_left_label.size = Vector2(310, 26)
+	_enemies_left_label.position = Vector2(684, 44)
+	_enemies_left_label.size = Vector2(326, 32)
 	_enemies_left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_enemies_left_label.add_theme_font_size_override("font_size", 24)
+	_enemies_left_label.add_theme_font_size_override("font_size", 32)
 	_enemies_left_label.add_theme_color_override("font_color", Color("#f1faee"))
 	_enemies_left_label.add_theme_constant_override("outline_size", 4)
 	_enemies_left_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
@@ -245,9 +246,9 @@ func _build_ui() -> void:
 
 	_score_label = Label.new()
 	_score_label.position = Vector2(362, 44)
-	_score_label.size = Vector2(300, 26)
+	_score_label.size = Vector2(300, 32)
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_score_label.add_theme_font_size_override("font_size", 24)
+	_score_label.add_theme_font_size_override("font_size", 32)
 	_score_label.add_theme_color_override("font_color", Color("#ffd166"))
 	_score_label.add_theme_constant_override("outline_size", 4)
 	_score_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
@@ -256,8 +257,8 @@ func _build_ui() -> void:
 
 	# Small semi-transparent black Preparation Time box below Score
 	_prep_box = PanelContainer.new()
-	_prep_box.position = Vector2(402, 74)
-	_prep_box.size = Vector2(220, 54)
+	_prep_box.position = Vector2(382, 76)
+	_prep_box.size = Vector2(260, 68)
 	_prep_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var prep_style := StyleBoxFlat.new()
 	prep_style.bg_color = Color(0.05, 0.06, 0.09, 0.72)
@@ -273,7 +274,7 @@ func _build_ui() -> void:
 	var prep_title := Label.new()
 	prep_title.text = "Preparation Time:"
 	prep_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prep_title.add_theme_font_size_override("font_size", 22)
+	prep_title.add_theme_font_size_override("font_size", 32)
 	prep_title.add_theme_color_override("font_color", Color("#f1faee"))
 	prep_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prep_vbox.add_child(prep_title)
@@ -281,7 +282,7 @@ func _build_ui() -> void:
 	_prep_timer_label = Label.new()
 	_prep_timer_label.text = "30s"
 	_prep_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prep_timer_label.add_theme_font_size_override("font_size", 28)
+	_prep_timer_label.add_theme_font_size_override("font_size", 32)
 	_prep_timer_label.add_theme_color_override("font_color", Color("#f4d58d"))
 	_prep_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prep_vbox.add_child(_prep_timer_label)
@@ -302,8 +303,8 @@ func _build_ui() -> void:
 	_hud_root.add_child(bot_bg)
 
 	_slot_bar_label = Label.new()
-	_slot_bar_label.position = Vector2(12, GameData.UI_H - 34)
-	_slot_bar_label.add_theme_font_size_override("font_size", 24)
+	_slot_bar_label.position = Vector2(12, GameData.UI_H - 36)
+	_slot_bar_label.add_theme_font_size_override("font_size", 32)
 	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.add_child(_slot_bar_label)
 
@@ -371,8 +372,8 @@ func _build_ui() -> void:
 	# Warning confirmation box before returning to Main Menu
 	_confirm_menu_panel = PanelContainer.new()
 	_confirm_menu_panel.visible = false
-	_confirm_menu_panel.position = Vector2(242, 230)
-	_confirm_menu_panel.size = Vector2(540, 270)
+	_confirm_menu_panel.position = Vector2(222, 220)
+	_confirm_menu_panel.size = Vector2(580, 290)
 	var cstyle := StyleBoxFlat.new()
 	cstyle.bg_color = Color("#1d2432")
 	cstyle.border_color = Color("#e63946")
@@ -388,7 +389,7 @@ func _build_ui() -> void:
 	var c_lbl := Label.new()
 	c_lbl.text = "Progress is only saved after\ncompleting a wave.\nUnsaved progress in the current\nwave will be lost. Return?"
 	c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	c_lbl.add_theme_font_size_override("font_size", 26)
+	c_lbl.add_theme_font_size_override("font_size", 32)
 	c_lbl.add_theme_color_override("font_color", Color("#f1faee"))
 	c_vbox.add_child(c_lbl)
 
@@ -400,7 +401,7 @@ func _build_ui() -> void:
 	var c_yes := Button.new()
 	c_yes.text = "YES"
 	c_yes.custom_minimum_size = Vector2(140, 44)
-	c_yes.add_theme_font_size_override("font_size", 28)
+	c_yes.add_theme_font_size_override("font_size", 32)
 	c_yes.focus_mode = Control.FOCUS_NONE
 	c_yes.pressed.connect(_return_to_menu)
 	c_btns.add_child(c_yes)
@@ -408,7 +409,7 @@ func _build_ui() -> void:
 	var c_no := Button.new()
 	c_no.text = "CANCEL"
 	c_no.custom_minimum_size = Vector2(140, 44)
-	c_no.add_theme_font_size_override("font_size", 28)
+	c_no.add_theme_font_size_override("font_size", 32)
 	c_no.focus_mode = Control.FOCUS_NONE
 	c_no.pressed.connect(func() -> void: _confirm_menu_panel.visible = false)
 	c_btns.add_child(c_no)
@@ -425,10 +426,10 @@ func _build_ui() -> void:
 	_game_over_panel.add_child(go_bg)
 
 	_game_over_label = Label.new()
-	_game_over_label.position = Vector2(262, 220)
-	_game_over_label.size = Vector2(500, 155)
+	_game_over_label.position = Vector2(262, 210)
+	_game_over_label.size = Vector2(500, 165)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_game_over_label.add_theme_font_size_override("font_size", 44)
+	_game_over_label.add_theme_font_size_override("font_size", 48)
 	_game_over_panel.add_child(_game_over_label)
 
 	var restart_btn := Button.new()
@@ -701,7 +702,7 @@ func _format_number(amount: float) -> String:
 		return "%d" % int(roundf(rounded))
 	return "%.1f" % rounded
 
-func _spawn_floating_number(world_pos: Vector2, text: String, color: Color, font_size: int = 22) -> void:
+func _spawn_floating_number(world_pos: Vector2, text: String, color: Color, font_size: int = 32) -> void:
 	if not is_instance_valid(_ui_root):
 		return
 	var lbl := Label.new()
@@ -1091,7 +1092,7 @@ func _process(delta: float) -> void:
 func _make_floating_prompt(text_color: Color) -> Label:
 	var lbl := Label.new()
 	lbl.visible = false
-	lbl.add_theme_font_size_override("font_size", 24)
+	lbl.add_theme_font_size_override("font_size", 32)
 	lbl.add_theme_color_override("font_color", text_color)
 	lbl.add_theme_constant_override("outline_size", 4)
 	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
