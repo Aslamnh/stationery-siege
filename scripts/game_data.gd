@@ -22,6 +22,24 @@ const PREP_DURATION: float = 30.0
 const INITIAL_PAPERCLIPS: int = 60
 const INITIAL_BASE_HP: int = 100
 
+enum Difficulty {
+	NORMAL,
+	HARD,
+}
+
+const DIFFICULTY_DEFS: Dictionary = {
+	Difficulty.NORMAL: {
+		"name": "Normal",
+		"hp_exp": 1.45,
+		"dmg_exp": 1.25,
+	},
+	Difficulty.HARD: {
+		"name": "Hard",
+		"hp_exp": 1.70,
+		"dmg_exp": 1.40,
+	},
+}
+
 enum DefenseType {
 	RAPID,
 	BALANCED,

@@ -17,6 +17,8 @@ var prep_timer: float = GameData.PREP_DURATION
 var paperclips: int = GameData.INITIAL_PAPERCLIPS
 var base_hp: int = GameData.INITIAL_BASE_HP
 var score: int = 0
+var difficulty: int = GameData.Difficulty.NORMAL
+var current_slot: int = -1
 var selected_slot: int = -1
 var auto_skip: bool = false
 var _speed_index: int = 0
@@ -34,6 +36,7 @@ var _glue_streams: Array[Dictionary] = []
 var _player: Player
 var _particles: ParticleManager
 var _ui_root: Control
+var _menu_ui: MenuUI
 var _shop_ui: ShopUI
 var _hud_label: Label
 var _pause_btn: Button
@@ -71,6 +74,7 @@ func _ready() -> void:
 	_crosshair_tex = _create_crosshair_texture()
 	_build_ui()
 	_refresh_hud()
+	get_tree().paused = true
 	_update_cursor()
 
 func _create_crosshair_texture() -> ImageTexture:
@@ -103,7 +107,8 @@ func _create_crosshair_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 func _update_cursor() -> void:
-	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible
+	var menu_open := _menu_ui != null and _menu_ui.visible
+	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible and not menu_open
 	if use_crosshair and _crosshair_tex != null:
 		Input.set_custom_mouse_cursor(_crosshair_tex, Input.CURSOR_ARROW, Vector2(8, 8))
 	else:
@@ -319,6 +324,15 @@ func _build_ui() -> void:
 	p_restart_btn.pressed.connect(_restart_game)
 	_pause_panel.add_child(p_restart_btn)
 
+	var p_menu_btn := Button.new()
+	p_menu_btn.text = "MAIN MENU"
+	p_menu_btn.position = Vector2(412, 468)
+	p_menu_btn.size = Vector2(200, 48)
+	p_menu_btn.add_theme_font_size_override("font_size", 32)
+	p_menu_btn.focus_mode = Control.FOCUS_NONE
+	p_menu_btn.pressed.connect(_return_to_menu)
+	_pause_panel.add_child(p_menu_btn)
+
 	# Game Over overlay
 	_game_over_panel = Control.new()
 	_game_over_panel.visible = false
@@ -346,8 +360,22 @@ func _build_ui() -> void:
 	restart_btn.pressed.connect(_restart_game)
 	_game_over_panel.add_child(restart_btn)
 
+	var go_menu_btn := Button.new()
+	go_menu_btn.text = "MAIN MENU"
+	go_menu_btn.position = Vector2(412, 464)
+	go_menu_btn.size = Vector2(200, 52)
+	go_menu_btn.add_theme_font_size_override("font_size", 32)
+	go_menu_btn.focus_mode = Control.FOCUS_NONE
+	go_menu_btn.pressed.connect(_return_to_menu)
+	_game_over_panel.add_child(go_menu_btn)
+
+	# Main Menu UI
+	_menu_ui = MenuUI.new()
+	_menu_ui.start_save_requested.connect(_on_start_save_requested)
+	ui_root.add_child(_menu_ui)
+
 func handle_game_input(event: InputEvent) -> void:
-	if phase == Phase.GAME_OVER:
+	if _menu_ui.visible or phase == Phase.GAME_OVER:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -577,7 +605,7 @@ func _spawn_next_enemy() -> void:
 	var etype: int = _spawn_queue.pop_front()
 	var lane := randi_range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW)
 	var e := Enemy.new()
-	e.setup(etype, lane, wave)
+	e.setup(etype, lane, wave, difficulty)
 	e.z_index = 3
 	e.died.connect(_on_enemy_died)
 	e.reached_base.connect(_on_enemy_reached_base)
@@ -674,6 +702,119 @@ func _restart_game() -> void:
 	_start_btn.visible = true
 	_refresh_hud()
 	_update_cursor()
+	_save_current_game()
+
+func _clear_world_entities() -> void:
+	for item in _grid_items.values():
+		item.queue_free()
+	_grid_items.clear()
+	for e in _enemies:
+		e.queue_free()
+	_enemies.clear()
+	for p in _projectiles:
+		if is_instance_valid(p):
+			p.queue_free()
+	_projectiles.clear()
+	for dn in _damage_numbers:
+		var lbl: Label = dn["label"]
+		if is_instance_valid(lbl):
+			lbl.queue_free()
+	_damage_numbers.clear()
+	_glue_streams.clear()
+	_spawn_queue.clear()
+
+func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
+	_clear_world_entities()
+	current_slot = slot_idx
+	difficulty = int(save_data.get("difficulty", GameData.Difficulty.NORMAL))
+	wave = int(save_data.get("wave", 1))
+	score = int(save_data.get("score", 0))
+	paperclips = int(save_data.get("paperclips", GameData.INITIAL_PAPERCLIPS))
+	base_hp = int(save_data.get("base_hp", GameData.INITIAL_BASE_HP))
+	auto_skip = bool(save_data.get("auto_skip", false))
+	_auto_skip_btn.text = "AUTO:ON" if auto_skip else "AUTO:OFF"
+	_auto_skip_btn.modulate = Color("#80ed99") if auto_skip else Color.WHITE
+
+	_player.velocity_level = int(save_data.get("velocity_level", 0))
+	_player.damage_level = int(save_data.get("damage_level", 0))
+	_player.position = Vector2(56, 96)
+
+	var saved_dl: Dictionary = save_data.get("defense_levels", {})
+	var saved_pc: Dictionary = save_data.get("placed_counts", {})
+	for dt in GameData.DEFENSE_ORDER:
+		defense_levels[dt] = int(saved_dl.get(str(dt), 0))
+		placed_counts[dt] = int(saved_pc.get(str(dt), 0))
+
+	var saved_items: Array = save_data.get("grid_items", [])
+	for entry in saved_items:
+		var dt := int(entry.get("type", 0))
+		var tile := Vector2i(int(entry.get("col", 3)), int(entry.get("row", 2)))
+		var lv := int(entry.get("level", defense_levels.get(dt, 0)))
+		var item := DefenseItem.new()
+		item.setup(dt, tile, lv)
+		item.hp = minf(item.max_hp, float(entry.get("hp", item.max_hp)))
+		item.fired_projectile.connect(_on_spawn_projectile)
+		item.repaired_target.connect(_on_repaired_target)
+		item.destroyed.connect(_on_defense_destroyed)
+		add_child(item)
+		_grid_items[tile] = item
+
+	phase = Phase.PREP
+	prep_timer = GameData.PREP_DURATION
+	selected_slot = -1
+	get_tree().paused = false
+	_pause_panel.visible = false
+	_pause_btn.text = "PAUSE"
+	_game_over_panel.visible = false
+	_start_btn.visible = true
+	_refresh_hud()
+	_update_cursor()
+
+func _save_current_game() -> void:
+	if current_slot < 0 or phase == Phase.GAME_OVER:
+		return
+	var def_lv_dict := {}
+	var placed_dict := {}
+	for dt in GameData.DEFENSE_ORDER:
+		def_lv_dict[str(dt)] = int(defense_levels.get(dt, 0))
+		placed_dict[str(dt)] = int(placed_counts.get(dt, 0))
+
+	var items_arr: Array = []
+	for item: DefenseItem in _grid_items.values():
+		items_arr.append({
+			"type": item.type,
+			"col": item.grid_pos.x,
+			"row": item.grid_pos.y,
+			"hp": item.hp,
+			"level": item.level,
+		})
+
+	SaveManager.save_slot(current_slot, {
+		"slot": current_slot,
+		"difficulty": difficulty,
+		"wave": wave,
+		"score": score,
+		"paperclips": paperclips,
+		"base_hp": base_hp,
+		"auto_skip": auto_skip,
+		"velocity_level": _player.velocity_level,
+		"damage_level": _player.damage_level,
+		"defense_levels": def_lv_dict,
+		"placed_counts": placed_dict,
+		"grid_items": items_arr,
+	})
+
+func _return_to_menu() -> void:
+	if phase != Phase.GAME_OVER:
+		_save_current_game()
+	else:
+		SaveManager.delete_slot(current_slot)
+	_pause_panel.visible = false
+	_game_over_panel.visible = false
+	_shop_ui.visible = false
+	get_tree().paused = true
+	_menu_ui.open_menu()
+	_update_cursor()
 
 func _process(delta: float) -> void:
 	if phase == Phase.GAME_OVER or _shop_ui.visible or get_tree().paused:
@@ -709,6 +850,7 @@ func _process(delta: float) -> void:
 		elif _enemies.is_empty():
 			wave += 1
 			phase = Phase.PREP
+			_save_current_game()
 			if auto_skip:
 				_start_wave()
 			else:

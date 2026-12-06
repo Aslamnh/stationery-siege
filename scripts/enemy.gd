@@ -14,6 +14,7 @@ var barrier_mult: float = 1.0
 var base_damage: int = 10
 var reward: int = 3
 var score_reward: int = 10
+var knockback_resist: float = 0.0
 var lane_start: int = 0
 var lane_count: int = 1
 var body_size: Vector2 = Vector2(8, 8)
@@ -25,19 +26,34 @@ var _hit_scale: Vector2 = Vector2.ONE
 var _anim_time: float = 0.0
 var _trap_tick: float = 0.0
 
-func setup(p_type: int, p_lane: int, wave_num: int) -> void:
+func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData.Difficulty.NORMAL) -> void:
 	type = p_type
 	var def: Dictionary = GameData.ENEMY_DEFS[type]
 	lane_count = int(def["lanes"])
 	lane_start = clampi(p_lane, GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW - lane_count + 1)
 
 	# Scale enemy HP and DMG every 5 waves (wave 5, 10, 15, ...)
+	var diff_def: Dictionary = GameData.DIFFICULTY_DEFS.get(p_difficulty, GameData.DIFFICULTY_DEFS[GameData.Difficulty.NORMAL])
 	var tier := int(floor(float(wave_num) / 5.0))
-	var hp_scale := pow(1.45, tier)
-	var dmg_scale := pow(1.25, tier)
+	var hp_scale := pow(float(diff_def["hp_exp"]), tier)
+	var dmg_scale := pow(float(diff_def["dmg_exp"]), tier)
 	max_hp = float(def["hp"]) * hp_scale
 	hp = max_hp
 	base_speed = float(def["speed"])
+	knockback_resist = 0.0
+
+	if p_difficulty == GameData.Difficulty.HARD:
+		match type:
+			GameData.EnemyType.DUST_BUNNY:
+				base_speed *= 1.0 + 0.05 * float(tier)
+			GameData.EnemyType.SCISSORS:
+				base_speed *= 1.12 + 0.14 * float(tier)
+			GameData.EnemyType.BINDER:
+				knockback_resist = clampf(0.25 + 0.15 * float(tier), 0.0, 0.90)
+			GameData.EnemyType.ERASER_BOSS:
+				base_speed *= 1.0 + 0.06 * float(tier)
+				knockback_resist = clampf(0.50 + 0.15 * float(tier), 0.0, 0.95)
+
 	dps = float(def["dps"]) * dmg_scale
 	barrier_mult = float(def["barrier_mult"])
 	base_damage = int(round(float(def["base_damage"]) * dmg_scale))
@@ -63,8 +79,9 @@ func take_damage(amount: float, knockback: float = 0.0) -> void:
 	_hit_flash = 0.1
 	_hit_scale = Vector2(1.24, 0.8)
 	damaged.emit(position, amount)
-	if knockback > 0.0:
-		position.x = minf(position.x + knockback, float(GameData.VIEWPORT_W) + 8.0)
+	var effective_kb := knockback * (1.0 - knockback_resist)
+	if effective_kb > 0.0:
+		position.x = minf(position.x + effective_kb, float(GameData.VIEWPORT_W) + 8.0)
 	if hp <= 0.0:
 		hp = 0.0
 		died.emit(self)
