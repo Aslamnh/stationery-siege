@@ -737,6 +737,12 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		score += enemy.score_reward
 	var def: Dictionary = GameData.ENEMY_DEFS[enemy.type]
 	_particles.spawn_burst(enemy.position, def["color"], 12, 18.0, 55.0, 2, 0.4)
+	if enemy.trait_type == GameData.EnemyTrait.VOLATILE:
+		_particles.spawn_burst(enemy.position, Color("#f77f00"), 18, 24.0, 68.0, 2, 0.45)
+		var blast_dmg := 22.0 + 4.0 * float(int(floor(float(wave) / 5.0)))
+		for item: DefenseItem in _grid_items.values().duplicate():
+			if is_instance_valid(item) and item.position.distance_to(enemy.position) <= 24.0:
+				item.take_damage(blast_dmg)
 	_enemies.erase(enemy)
 	enemy.queue_free()
 	if not demo_mode:

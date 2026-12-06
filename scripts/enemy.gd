@@ -15,6 +15,8 @@ var base_damage: int = 10
 var reward: int = 3
 var score_reward: int = 10
 var knockback_resist: float = 0.0
+var slow_resist: float = 0.0
+var trait_type: int = GameData.EnemyTrait.NONE
 var lane_start: int = 0
 var lane_count: int = 1
 var body_size: Vector2 = Vector2(8, 8)
@@ -61,6 +63,31 @@ func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData
 	score_reward = int(round(float(def.get("score", 10)) * (1.0 + 0.1 * float(tier))))
 	body_size = def["size"]
 
+	slow_resist = 0.0
+	trait_type = GameData.EnemyTrait.NONE
+	if p_difficulty == GameData.Difficulty.HARD and randf() < 0.15:
+		var pool := [
+			GameData.EnemyTrait.EMPOWERED,
+			GameData.EnemyTrait.ARMORED,
+			GameData.EnemyTrait.SWIFT,
+			GameData.EnemyTrait.VOLATILE,
+		]
+		trait_type = pool[randi() % pool.size()]
+		match trait_type:
+			GameData.EnemyTrait.EMPOWERED:
+				dps *= 1.5
+				base_damage = int(round(float(base_damage) * 1.5))
+				base_speed *= 1.15
+			GameData.EnemyTrait.ARMORED:
+				max_hp *= 1.6
+				hp = max_hp
+				knockback_resist = clampf(knockback_resist + 0.35, 0.0, 0.95)
+			GameData.EnemyTrait.SWIFT:
+				base_speed *= 1.45
+				slow_resist = 0.5
+		reward = maxi(reward + 1, int(round(float(reward) * 1.25)))
+		score_reward = int(round(float(score_reward) * 1.5))
+
 	var center_y := (float(lane_start) + float(lane_count) * 0.5) * GameData.TILE_SIZE
 	position = Vector2(float(GameData.VIEWPORT_W) + 10.0, center_y)
 
@@ -71,7 +98,8 @@ func get_hit_rect() -> Rect2:
 	return Rect2(position - body_size * 0.5, body_size)
 
 func apply_slow(factor: float, duration: float) -> void:
-	_slow_factor = minf(_slow_factor, factor)
+	var actual_slow_pct := (1.0 - factor) * (1.0 - slow_resist)
+	_slow_factor = minf(_slow_factor, 1.0 - actual_slow_pct)
 	_slow_timer = maxf(_slow_timer, duration)
 
 func take_damage(amount: float, knockback: float = 0.0) -> void:
@@ -127,6 +155,16 @@ func _draw() -> void:
 	var shadow_y := body_size.y * 0.48
 	draw_set_transform(Vector2(0, shadow_y), 0.0, Vector2(1.2, 0.5))
 	draw_circle(Vector2.ZERO, body_size.x * 0.45, Color(0.0, 0.0, 0.0, 0.28))
+
+	# Hard Mode Elite Aura ring
+	if trait_type != GameData.EnemyTrait.NONE:
+		var aura_c: Color = GameData.TRAIT_COLORS.get(trait_type, Color.WHITE)
+		var pulse := 1.0 + sin(_anim_time * 7.0) * 0.12
+		var r := maxf(body_size.x, body_size.y) * 0.58 * pulse
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_circle(Vector2.ZERO, r, Color(aura_c.r, aura_c.g, aura_c.b, 0.22))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 16, Color(aura_c.r, aura_c.g, aura_c.b, 0.85), 1.0)
+
 	draw_set_transform(Vector2.ZERO, 0.0, _hit_scale)
 
 	var flash := _hit_flash > 0.0

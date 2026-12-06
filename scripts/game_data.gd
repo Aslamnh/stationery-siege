@@ -56,6 +56,21 @@ enum EnemyType {
 	ERASER_BOSS,
 }
 
+enum EnemyTrait {
+	NONE,
+	EMPOWERED,
+	ARMORED,
+	SWIFT,
+	VOLATILE,
+}
+
+const TRAIT_COLORS: Dictionary = {
+	EnemyTrait.EMPOWERED: Color("#e63946"),
+	EnemyTrait.ARMORED: Color("#4cc9f0"),
+	EnemyTrait.SWIFT: Color("#ffd166"),
+	EnemyTrait.VOLATILE: Color("#f77f00"),
+}
+
 const DEFENSE_ORDER: Array[int] = [
 	DefenseType.RAPID,
 	DefenseType.BALANCED,
