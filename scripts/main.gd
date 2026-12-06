@@ -114,7 +114,7 @@ func _get_blur_material() -> ShaderMaterial:
 		sh.code = """
 shader_type canvas_item;
 void fragment() {
-	vec2 px = TEXTURE_PIXEL_SIZE * 1.5;
+	vec2 px = TEXTURE_PIXEL_SIZE * 0.75;
 	vec4 c = texture(TEXTURE, UV) * 0.2;
 	c += texture(TEXTURE, UV + vec2(-px.x, -px.y)) * 0.1;
 	c += texture(TEXTURE, UV + vec2(0.0, -px.y)) * 0.1;
@@ -124,7 +124,7 @@ void fragment() {
 	c += texture(TEXTURE, UV + vec2(-px.x, px.y)) * 0.1;
 	c += texture(TEXTURE, UV + vec2(0.0, px.y)) * 0.1;
 	c += texture(TEXTURE, UV + vec2(px.x, px.y)) * 0.1;
-	COLOR = vec4(mix(c.rgb, vec3(0.05, 0.06, 0.08), 0.55), 1.0);
+	COLOR = vec4(mix(c.rgb, vec3(0.06, 0.07, 0.09), 0.25), 1.0);
 }
 """
 		_blur_mat = ShaderMaterial.new()

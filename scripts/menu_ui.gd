@@ -18,7 +18,7 @@ func _ready() -> void:
 
 	# Semi-transparent dark gray/black tint over the blurred arena
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.06, 0.08, 0.62)
+	dim.color = Color(0.05, 0.06, 0.08, 0.38)
 	dim.position = Vector2.ZERO
 	dim.size = Vector2(GameData.UI_W, GameData.UI_H)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
