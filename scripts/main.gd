@@ -1234,11 +1234,11 @@ func _draw() -> void:
 		var y := r * ts
 		draw_line(Vector2(GameData.BUILD_MIN_COL * ts, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.08), 1.0)
 
-	# Top 2 rows (y-6 offset) & Bottom 2 rows 16x22 border boxes
+	# Top 2 rows & Bottom 2 rows 16x22 border boxes (6px top overhang)
 	for r in range(GameData.GRID_ROWS):
 		if GameData.is_playable_row(r):
 			continue
-		var by := r * ts - 6 if r < GameData.PLAYABLE_MIN_ROW else r * ts
+		var by := r * ts - 6
 		for c in range(GameData.GRID_COLS):
 			var bx := c * ts
 			if _tex_border_box != null:
