@@ -58,7 +58,7 @@ func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData
 	barrier_mult = float(def["barrier_mult"])
 	base_damage = int(round(float(def["base_damage"]) * dmg_scale))
 	reward = int(def["reward"]) + int(floor(float(wave_num - 1) / 3.0))
-	score_reward = int(def.get("score", 10))
+	score_reward = int(round(float(def.get("score", 10)) * (1.0 + 0.1 * float(tier))))
 	body_size = def["size"]
 
 	var center_y := (float(lane_start) + float(lane_count) * 0.5) * GameData.TILE_SIZE
