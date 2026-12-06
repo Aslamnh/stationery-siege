@@ -2,7 +2,7 @@ class_name DefenseItem
 extends Node2D
 
 signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float, pierce: int)
-signal repaired_target(from_pos: Vector2, to_pos: Vector2)
+signal repaired_target(from_pos: Vector2, to_pos: Vector2, amount: float)
 signal destroyed(item: DefenseItem)
 
 var type: int = GameData.DefenseType.RAPID
@@ -77,6 +77,11 @@ func get_repair_radius() -> int:
 		return int(def.get("radius", 1)) + int(floor(float(level) / 10.0))
 	return 0
 
+func get_repair_targets() -> int:
+	if type == GameData.DefenseType.REPAIR:
+		return 1 + int(floor(float(level) / 10.0))
+	return 0
+
 func heal(amount: float) -> void:
 	hp = minf(max_hp, hp + amount)
 
@@ -130,21 +135,31 @@ func update_repair(delta: float, grid_items: Dictionary) -> void:
 
 	var r := get_repair_radius()
 	var heal_amt := get_heal_amount()
-	var did_heal := false
+	var candidates: Array[DefenseItem] = []
 	for other: DefenseItem in grid_items.values():
 		if other == self:
 			continue
 		if abs(other.grid_pos.x - grid_pos.x) <= r and abs(other.grid_pos.y - grid_pos.y) <= r:
 			if other.hp < other.max_hp:
-				other.heal(heal_amt)
-				repaired_target.emit(position + Vector2(0, -6), other.position)
-				did_heal = true
+				candidates.append(other)
 
-	if did_heal:
-		_squash_scale = Vector2(1.24, 0.78)
-		_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
-	else:
+	if candidates.is_empty():
 		_fire_timer = 0.15
+		return
+
+	candidates.sort_custom(func(a: DefenseItem, b: DefenseItem) -> bool:
+		return (a.hp / a.max_hp) < (b.hp / b.max_hp)
+	)
+
+	var max_targets := mini(get_repair_targets(), candidates.size())
+	for i in range(max_targets):
+		var target := candidates[i]
+		var actual_heal := minf(heal_amt, target.max_hp - target.hp)
+		target.heal(heal_amt)
+		repaired_target.emit(position + Vector2(0, -6), target.position, actual_heal)
+
+	_squash_scale = Vector2(1.24, 0.78)
+	_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
 
 func _fire_sentry() -> void:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]

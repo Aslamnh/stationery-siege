@@ -484,7 +484,7 @@ func _try_sell_defense(tile: Vector2i) -> void:
 	item.queue_free()
 	_refresh_hud()
 
-func _on_repaired_target(from_pos: Vector2, to_pos: Vector2) -> void:
+func _on_repaired_target(from_pos: Vector2, to_pos: Vector2, amount: float) -> void:
 	_particles.spawn_burst(to_pos, Color("#f8f9fa"), 4, 8.0, 22.0, 2, 0.3)
 	_particles.spawn_burst(to_pos, Color("#48cae4"), 3, 6.0, 18.0, 1, 0.25)
 	_glue_streams.append({
@@ -493,6 +493,7 @@ func _on_repaired_target(from_pos: Vector2, to_pos: Vector2) -> void:
 		"life": 0.18,
 		"max_life": 0.18,
 	})
+	_spawn_floating_number(to_pos, "+" + _format_number(amount), Color("#80ed99"))
 
 func _on_defense_destroyed(item: DefenseItem) -> void:
 	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.BARRIER else Color("#adb5bd")
@@ -552,17 +553,19 @@ func _spawn_next_enemy() -> void:
 	add_child(e)
 	_enemies.append(e)
 
-func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
+func _format_number(amount: float) -> String:
+	var rounded := snappedf(amount, 0.1)
+	if is_equal_approx(rounded, roundf(rounded)):
+		return "%d" % int(roundf(rounded))
+	return "%.1f" % rounded
+
+func _spawn_floating_number(world_pos: Vector2, text: String, color: Color, font_size: int = 22) -> void:
 	if not is_instance_valid(_ui_root):
 		return
 	var lbl := Label.new()
-	var rounded := snappedf(amount, 0.1)
-	if is_equal_approx(rounded, roundf(rounded)):
-		lbl.text = "%d" % int(roundf(rounded))
-	else:
-		lbl.text = "%.1f" % rounded
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", Color("#ffea00") if amount >= 20.0 else Color.WHITE)
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_constant_override("outline_size", 4)
 	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -574,6 +577,10 @@ func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
 		"life": 0.45,
 		"max_life": 0.45,
 	})
+
+func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
+	var color := Color("#ffea00") if amount >= 20.0 else Color.WHITE
+	_spawn_floating_number(world_pos, _format_number(amount), color)
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	paperclips += enemy.reward

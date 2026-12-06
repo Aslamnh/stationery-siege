@@ -276,6 +276,8 @@ func _update_stats_panel() -> void:
 			var hps_nxt := heal_nxt * rate_nxt
 			var r_cur := 2 * (int(def["radius"]) + int(floor(float(lv) / 10.0))) + 1
 			var r_nxt := 2 * (int(def["radius"]) + int(floor(float(lv + 1) / 10.0))) + 1
+			var tgt_cur := 1 + int(floor(float(lv) / 10.0))
+			var tgt_nxt := 1 + int(floor(float(lv + 1) / 10.0))
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
@@ -283,9 +285,10 @@ func _update_stats_panel() -> void:
 				"Heal/Tick: %.1f -> %.1f\n" +
 				"Tick Rate: %.2f -> %.2f/s\n" +
 				"Heal/s: %.1f -> %.1f\n" +
+				"Targets: %d -> %d\n" +
 				"Radius: %dx%d -> %dx%d\n\n" +
-				"Role:\n  Repairs nearby buildings\n  +radius every 10 levels"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), heal_cur, heal_nxt, rate_cur, rate_nxt, hps_cur, hps_nxt, r_cur, r_cur, r_nxt, r_nxt]
+				"Role:\n  Repairs lowest-HP building\n  +1 target & radius / 10 lv"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), heal_cur, heal_nxt, rate_cur, rate_nxt, hps_cur, hps_nxt, tgt_cur, tgt_nxt, r_cur, r_cur, r_nxt, r_nxt]
 		else:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
