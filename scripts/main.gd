@@ -42,6 +42,8 @@ var _auto_skip_btn: Button
 var _start_btn: Button
 var _enemies_left_label: Label
 var _score_label: Label
+var _prep_box: PanelContainer
+var _prep_timer_label: Label
 var _slot_bar_label: Label
 var _tile_prompt_label: Label
 var _shop_prompt_label: Label
@@ -211,6 +213,38 @@ func _build_ui() -> void:
 	_score_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_score_label)
+
+	# Small semi-transparent black Preparation Time box below Score
+	_prep_box = PanelContainer.new()
+	_prep_box.position = Vector2(402, 74)
+	_prep_box.size = Vector2(220, 54)
+	_prep_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var prep_style := StyleBoxFlat.new()
+	prep_style.bg_color = Color(0.05, 0.06, 0.09, 0.72)
+	prep_style.set_content_margin_all(6)
+	_prep_box.add_theme_stylebox_override("panel", prep_style)
+	ui_root.add_child(_prep_box)
+
+	var prep_vbox := VBoxContainer.new()
+	prep_vbox.add_theme_constant_override("separation", 2)
+	prep_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prep_box.add_child(prep_vbox)
+
+	var prep_title := Label.new()
+	prep_title.text = "Preparation Time:"
+	prep_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prep_title.add_theme_font_size_override("font_size", 22)
+	prep_title.add_theme_color_override("font_color", Color("#f1faee"))
+	prep_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prep_vbox.add_child(prep_title)
+
+	_prep_timer_label = Label.new()
+	_prep_timer_label.text = "30s"
+	_prep_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prep_timer_label.add_theme_font_size_override("font_size", 28)
+	_prep_timer_label.add_theme_color_override("font_color", Color("#f4d58d"))
+	_prep_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prep_vbox.add_child(_prep_timer_label)
 
 	# Floating contextual prompts
 	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
@@ -809,9 +843,15 @@ func _update_prompt() -> void:
 		_tile_prompt_label.visible = false
 
 func _refresh_hud() -> void:
-	var phase_str := "PREP %.0fs" % ceilf(prep_timer) if phase == Phase.PREP else "WAVE %d" % wave
+	var phase_str := "PREP" if phase == Phase.PREP else "WAVE %d" % wave
 	_hud_label.text = "HP:%d  Clips:%d  W%d  %s" % [base_hp, paperclips, wave, phase_str]
 	_score_label.text = "Score: %d" % score
+
+	if phase == Phase.PREP:
+		_prep_timer_label.text = "%ds" % int(ceilf(prep_timer))
+		_prep_box.visible = true
+	else:
+		_prep_box.visible = false
 
 	if phase == Phase.WAVE:
 		_enemies_left_label.text = "Enemies Left: %d" % (_spawn_queue.size() + _enemies.size())

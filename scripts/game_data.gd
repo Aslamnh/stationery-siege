@@ -18,7 +18,7 @@ const BUILD_MIN_COL: int = 3
 const BUILD_MAX_COL: int = 12
 const SPAWN_MIN_COL: int = 13
 
-const PREP_DURATION: float = 15.0
+const PREP_DURATION: float = 30.0
 const INITIAL_PAPERCLIPS: int = 60
 const INITIAL_BASE_HP: int = 100
 
