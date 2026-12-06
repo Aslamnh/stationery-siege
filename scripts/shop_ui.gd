@@ -243,11 +243,13 @@ func _update_stats_panel() -> void:
 		_stats_title.text = str(def["name"]).to_upper()
 
 		if def_type == GameData.DefenseType.BARRIER:
+			hp_cur *= pow(1.20, int(floor(float(lv) / 10.0)))
+			hp_nxt *= pow(1.20, int(floor(float(lv + 1) / 10.0)))
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
 				"Barrier HP:\n  %d -> %d\n\n" +
-				"Role:\n  Blocks enemy lane\n  Wears down as HP drops"
+				"Role:\n  Blocks enemy lane\n  +20%% HP / 10 lv"
 			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt))]
 		elif def_type == GameData.DefenseType.TRAP:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
@@ -256,7 +258,8 @@ func _update_stats_panel() -> void:
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
 			var dps_cur := dmg_cur * rate_cur
 			var dps_nxt := dmg_nxt * rate_nxt
-			var slow_pct := int(round((1.0 - float(def["slow_factor"])) * 100.0))
+			var slow_cur := int(round(minf(80.0, 30.0 + 5.0 * float(int(floor(float(lv) / 5.0))))))
+			var slow_nxt := int(round(minf(80.0, 30.0 + 5.0 * float(int(floor(float(lv + 1) / 5.0))))))
 			_stats_body.text = (
 				"Level: %d -> %d\n" +
 				"Place Cost: %d Clips\n\n" +
@@ -264,9 +267,9 @@ func _update_stats_panel() -> void:
 				"Tick Dmg: %.1f -> %.1f\n" +
 				"Tick Rate: %.2f -> %.2f/s\n" +
 				"DPS: %.1f -> %.1f\n" +
-				"Slow: %d%%\n\n" +
-				"Role:\n  Floor trap: slows &\n  deals periodic damage"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_pct]
+				"Slow: %d%% -> %d%%\n\n" +
+				"Role:\n  Floor trap: slows &\n  +5%% slow / 5 lv"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_cur, slow_nxt]
 		elif def_type == GameData.DefenseType.REPAIR:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
@@ -295,8 +298,8 @@ func _update_stats_panel() -> void:
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
 			if def_type == GameData.DefenseType.BALANCED:
-				dmg_cur *= pow(1.8, int(floor(float(lv) / 10.0)))
-				dmg_nxt *= pow(1.8, int(floor(float(lv + 1) / 10.0)))
+				dmg_cur *= pow(1.45, int(floor(float(lv) / 10.0)))
+				dmg_nxt *= pow(1.45, int(floor(float(lv + 1) / 10.0)))
 			var proj_cur := 1 + int(floor(float(lv) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
 			var proj_nxt := 1 + int(floor(float(lv + 1) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
 			var dps_cur := dmg_cur * rate_cur * float(proj_cur)
@@ -311,7 +314,7 @@ func _update_stats_panel() -> void:
 				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
 				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
 				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
-				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce / 5 lv\n  +80% dmg / 10 lv"
+				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce / 5 lv\n  +45% dmg / 10 lv"
 			elif def_type == GameData.DefenseType.HEAVY:
 				var kb_cur := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv) / 5.0))) * 4.0))
 				var kb_nxt := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv + 1) / 5.0))) * 4.0))

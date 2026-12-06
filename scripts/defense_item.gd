@@ -19,13 +19,19 @@ var _hit_flash: float = 0.0
 var _windup_active: bool = false
 var _windup_timer: float = 0.0
 
+func _calc_max_hp(lv: int) -> float:
+	var def: Dictionary = GameData.DEFENSE_DEFS[type]
+	var mhp := float(def["hp"]) * (1.0 + 0.18 * lv)
+	if type == GameData.DefenseType.BARRIER:
+		mhp *= pow(1.20, int(floor(float(lv) / 10.0)))
+	return mhp
+
 func setup(p_type: int, p_grid_pos: Vector2i, p_level: int) -> void:
 	type = p_type
 	grid_pos = p_grid_pos
 	position = GameData.tile_to_world_center(p_grid_pos.x, p_grid_pos.y)
 	level = p_level
-	var def: Dictionary = GameData.DEFENSE_DEFS[type]
-	max_hp = float(def["hp"]) * (1.0 + 0.18 * level)
+	max_hp = _calc_max_hp(level)
 	hp = max_hp
 	if type == GameData.DefenseType.TRAP:
 		z_index = -1
@@ -36,8 +42,7 @@ func is_floor_trap() -> bool:
 func apply_upgrade_level(new_level: int) -> void:
 	var old_max := max_hp
 	level = new_level
-	var def: Dictionary = GameData.DEFENSE_DEFS[type]
-	max_hp = float(def["hp"]) * (1.0 + 0.18 * level)
+	max_hp = _calc_max_hp(level)
 	hp = minf(max_hp, hp + (max_hp - old_max))
 
 func get_damage() -> float:
@@ -45,8 +50,14 @@ func get_damage() -> float:
 	var dmg := float(def.get("damage", 0.0)) * (1.0 + 0.22 * level)
 	if type == GameData.DefenseType.BALANCED:
 		var tier := int(floor(float(level) / 10.0))
-		dmg *= pow(1.8, tier)
+		dmg *= pow(1.45, tier)
 	return dmg
+
+func get_slow_factor() -> float:
+	if type == GameData.DefenseType.TRAP:
+		var slow_pct := minf(0.80, 0.30 + 0.05 * float(int(floor(float(level) / 5.0))))
+		return 1.0 - slow_pct
+	return 1.0
 
 func get_fire_rate() -> float:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]

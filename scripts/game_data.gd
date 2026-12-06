@@ -119,7 +119,7 @@ const DEFENSE_DEFS: Dictionary = {
 		"hp": 110.0,
 		"fire_rate": 2.0,
 		"damage": 4.5,
-		"slow_factor": 0.45,
+		"slow_factor": 0.70,
 		"color": Color("#90be6d"),
 	},
 	DefenseType.REPAIR: {

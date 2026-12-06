@@ -99,8 +99,7 @@ func update_enemy(delta: float, blocking_defenses: Array, floor_traps: Array) ->
 	# Floor trap interactions (slow + periodic damage)
 	if not floor_traps.is_empty():
 		var trap: DefenseItem = floor_traps[0]
-		var def: Dictionary = GameData.DEFENSE_DEFS[GameData.DefenseType.TRAP]
-		apply_slow(float(def["slow_factor"]), 0.25)
+		apply_slow(trap.get_slow_factor(), 0.25)
 		_trap_tick -= delta
 		if _trap_tick <= 0.0:
 			_trap_tick = 1.0 / maxf(0.5, trap.get_fire_rate())
