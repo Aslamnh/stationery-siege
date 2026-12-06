@@ -21,6 +21,8 @@ var difficulty: int = GameData.Difficulty.NORMAL
 var current_slot: int = -1
 var selected_slot: int = -1
 var auto_skip: bool = false
+var demo_mode: bool = false
+var _demo_spawn_timer: float = 0.8
 var _speed_index: int = 0
 
 var defense_levels: Dictionary = {}
@@ -75,9 +77,7 @@ func _ready() -> void:
 
 	_crosshair_tex = _create_crosshair_texture()
 	_build_ui()
-	_refresh_hud()
-	get_tree().paused = true
-	_update_cursor()
+	_start_demo_mode()
 
 func _create_crosshair_texture() -> ImageTexture:
 	var img := Image.create(17, 17, false, Image.FORMAT_RGBA8)
@@ -587,7 +587,8 @@ func _on_repaired_target(from_pos: Vector2, to_pos: Vector2, amount: float) -> v
 		"life": 0.18,
 		"max_life": 0.18,
 	})
-	_spawn_floating_number(to_pos, "+" + _format_number(amount), Color("#80ed99"))
+	if not demo_mode:
+		_spawn_floating_number(to_pos, "+" + _format_number(amount), Color("#80ed99"))
 
 func _on_defense_destroyed(item: DefenseItem) -> void:
 	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.BARRIER else Color("#adb5bd")
@@ -673,19 +674,27 @@ func _spawn_floating_number(world_pos: Vector2, text: String, color: Color, font
 	})
 
 func _on_enemy_damaged(world_pos: Vector2, amount: float) -> void:
+	if demo_mode:
+		return
 	var color := Color("#ffea00") if amount >= 20.0 else Color.WHITE
 	_spawn_floating_number(world_pos, _format_number(amount), color)
 
 func _on_enemy_died(enemy: Enemy) -> void:
-	paperclips += enemy.reward
-	score += enemy.score_reward
+	if not demo_mode:
+		paperclips += enemy.reward
+		score += enemy.score_reward
 	var def: Dictionary = GameData.ENEMY_DEFS[enemy.type]
 	_particles.spawn_burst(enemy.position, def["color"], 12, 18.0, 55.0, 2, 0.4)
 	_enemies.erase(enemy)
 	enemy.queue_free()
-	_refresh_hud()
+	if not demo_mode:
+		_refresh_hud()
 
 func _on_enemy_reached_base(enemy: Enemy, dmg: int) -> void:
+	if demo_mode:
+		_enemies.erase(enemy)
+		enemy.queue_free()
+		return
 	base_hp = maxi(0, base_hp - dmg)
 	_particles.spawn_burst(enemy.position, Color("#e63946"), 10, 15.0, 40.0, 2, 0.35)
 	_enemies.erase(enemy)
@@ -759,6 +768,9 @@ func _clear_world_entities() -> void:
 	_spawn_queue.clear()
 
 func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
+	demo_mode = false
+	_player.set_process(true)
+	Engine.time_scale = SPEED_STEPS[_speed_index]
 	_clear_world_entities()
 	current_slot = slot_idx
 	difficulty = int(save_data.get("difficulty", GameData.Difficulty.NORMAL))
@@ -807,7 +819,7 @@ func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
 	_update_cursor()
 
 func _save_current_game() -> void:
-	if current_slot < 0 or phase == Phase.GAME_OVER:
+	if demo_mode or current_slot < 0 or phase == Phase.GAME_OVER:
 		return
 	var def_lv_dict := {}
 	var placed_dict := {}
@@ -840,23 +852,92 @@ func _save_current_game() -> void:
 		"grid_items": items_arr,
 	})
 
+func _start_demo_mode() -> void:
+	demo_mode = true
+	Engine.time_scale = 1.0
+	_clear_world_entities()
+	_player.set_process(false)
+	_player.position = Vector2(40, 96)
+	_hud_root.visible = false
+	_shop_ui.visible = false
+	_pause_panel.visible = false
+	_game_over_panel.visible = false
+	get_tree().paused = false
+
+	var preset := randi_range(0, 2)
+	for r in range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW + 1):
+		match preset:
+			0:
+				_place_demo_item(GameData.DefenseType.RAPID, Vector2i(4, r), 2)
+				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+			1:
+				_place_demo_item(GameData.DefenseType.BALANCED, Vector2i(4, r), 1)
+				if r % 2 == 0:
+					_place_demo_item(GameData.DefenseType.RAPID, Vector2i(5, r), 1)
+				else:
+					_place_demo_item(GameData.DefenseType.TRAP, Vector2i(8, r), 1)
+				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+			2:
+				if r % 2 == 0:
+					_place_demo_item(GameData.DefenseType.HEAVY, Vector2i(3, r), 1)
+				else:
+					_place_demo_item(GameData.DefenseType.BALANCED, Vector2i(3, r), 1)
+				_place_demo_item(GameData.DefenseType.RAPID, Vector2i(5, r), 1)
+				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+
+	if preset == 0:
+		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 3), 1)
+		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 7), 1)
+	elif preset == 2:
+		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 4), 1)
+		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 7), 1)
+
+	_demo_spawn_timer = 0.5
+	_update_cursor()
+
+func _place_demo_item(def_type: int, tile: Vector2i, lv: int) -> void:
+	if _grid_items.has(tile):
+		return
+	var item := DefenseItem.new()
+	item.setup(def_type, tile, lv)
+	item.fired_projectile.connect(_on_spawn_projectile)
+	item.repaired_target.connect(_on_repaired_target)
+	item.destroyed.connect(_on_defense_destroyed)
+	add_child(item)
+	_grid_items[tile] = item
+
 func _return_to_menu() -> void:
 	if phase != Phase.GAME_OVER:
 		_save_current_game()
 	else:
 		SaveManager.delete_slot(current_slot)
-	_pause_panel.visible = false
-	_game_over_panel.visible = false
-	_shop_ui.visible = false
-	_hud_root.visible = false
-	get_tree().paused = true
 	_menu_ui.open_menu()
-	_update_cursor()
+	_start_demo_mode()
 
 func _process(delta: float) -> void:
-	if phase == Phase.GAME_OVER or _shop_ui.visible or get_tree().paused:
+	if (not demo_mode and phase == Phase.GAME_OVER) or _shop_ui.visible or get_tree().paused:
 		queue_redraw()
 		return
+
+	if demo_mode:
+		_demo_spawn_timer -= delta
+		if _demo_spawn_timer <= 0.0:
+			_demo_spawn_timer = 1.45
+			var roll := randf()
+			var etype := GameData.EnemyType.DUST_BUNNY
+			if roll < 0.2:
+				etype = GameData.EnemyType.BINDER
+			elif roll < 0.45:
+				etype = GameData.EnemyType.SCISSORS
+			var lane := randi_range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW)
+			var e := Enemy.new()
+			e.setup(etype, lane, 1, GameData.Difficulty.NORMAL)
+			e.z_index = 3
+			e.died.connect(_on_enemy_died)
+			e.reached_base.connect(_on_enemy_reached_base)
+			e.damaged.connect(_on_enemy_damaged)
+			add_child(e)
+			_enemies.append(e)
 
 	var di := _damage_numbers.size() - 1
 	while di >= 0:
@@ -873,12 +954,12 @@ func _process(delta: float) -> void:
 			lbl.modulate.a = clampf(dn["life"] / dn["max_life"], 0.0, 1.0)
 		di -= 1
 
-	if phase == Phase.PREP:
+	if not demo_mode and phase == Phase.PREP:
 		prep_timer -= delta
 		if prep_timer <= 0.0:
 			_start_wave()
 		_refresh_hud()
-	elif phase == Phase.WAVE:
+	elif not demo_mode and phase == Phase.WAVE:
 		if not _spawn_queue.is_empty():
 			_spawn_timer -= delta
 			if _spawn_timer <= 0.0:
