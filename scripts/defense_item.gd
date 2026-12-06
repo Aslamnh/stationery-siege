@@ -2,6 +2,7 @@ class_name DefenseItem
 extends Node2D
 
 signal fired_projectile(kind: int, pos: Vector2, vel: Vector2, damage: float, knockback: float, pierce: int)
+signal repaired_target(from_pos: Vector2, to_pos: Vector2)
 signal destroyed(item: DefenseItem)
 
 var type: int = GameData.DefenseType.RAPID
@@ -64,6 +65,21 @@ func get_projectile_count() -> int:
 		return 1 + int(floor(float(level) / 10.0))
 	return 1
 
+func get_heal_amount() -> float:
+	if type == GameData.DefenseType.REPAIR:
+		var def: Dictionary = GameData.DEFENSE_DEFS[type]
+		return float(def.get("heal", 8.0)) * (1.0 + 0.22 * level)
+	return 0.0
+
+func get_repair_radius() -> int:
+	if type == GameData.DefenseType.REPAIR:
+		var def: Dictionary = GameData.DEFENSE_DEFS[type]
+		return int(def.get("radius", 1)) + int(floor(float(level) / 10.0))
+	return 0
+
+func heal(amount: float) -> void:
+	hp = minf(max_hp, hp + amount)
+
 func take_damage(amount: float) -> void:
 	hp -= amount
 	_hit_flash = 0.1
@@ -75,7 +91,7 @@ func update_defense(delta: float, has_enemy_in_lane: bool) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_squash_scale = _squash_scale.lerp(Vector2.ONE, clampf(delta * 10.0, 0.0, 1.0))
 
-	if type == GameData.DefenseType.BARRIER or type == GameData.DefenseType.TRAP:
+	if type == GameData.DefenseType.BARRIER or type == GameData.DefenseType.TRAP or type == GameData.DefenseType.REPAIR:
 		queue_redraw()
 		return
 
@@ -104,6 +120,31 @@ func update_defense(delta: float, has_enemy_in_lane: bool) -> void:
 			_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
 
 	queue_redraw()
+
+func update_repair(delta: float, grid_items: Dictionary) -> void:
+	if type != GameData.DefenseType.REPAIR:
+		return
+	_fire_timer -= delta
+	if _fire_timer > 0.0:
+		return
+
+	var r := get_repair_radius()
+	var heal_amt := get_heal_amount()
+	var did_heal := false
+	for other: DefenseItem in grid_items.values():
+		if other == self:
+			continue
+		if abs(other.grid_pos.x - grid_pos.x) <= r and abs(other.grid_pos.y - grid_pos.y) <= r:
+			if other.hp < other.max_hp:
+				other.heal(heal_amt)
+				repaired_target.emit(position + Vector2(0, -6), other.position)
+				did_heal = true
+
+	if did_heal:
+		_squash_scale = Vector2(1.24, 0.78)
+		_fire_timer = 1.0 / maxf(0.1, get_fire_rate())
+	else:
+		_fire_timer = 0.15
 
 func _fire_sentry() -> void:
 	var def: Dictionary = GameData.DEFENSE_DEFS[type]
@@ -176,6 +217,15 @@ func _draw() -> void:
 			for sx in [-4, -1, 2, 4]:
 				draw_rect(Rect2(sx, -2, 1.5, 1.5), Color("#f9c74f"))
 				draw_rect(Rect2(sx - 1, 2, 1.5, 1.5), Color("#f9c74f"))
+		GameData.DefenseType.REPAIR:
+			var bottle_c := Color.WHITE if flash else Color("#f8f9fa")
+			var label_c := Color.WHITE if flash else Color("#48cae4")
+			var cap_c := Color.WHITE if flash else Color("#f77f00")
+			# Glue bottle body + label + orange cap + nozzle
+			draw_rect(Rect2(-4, -2.5, 8, 7.5), bottle_c)
+			draw_rect(Rect2(-4, 0.0, 8, 2.5), label_c)
+			draw_rect(Rect2(-2.5, -5.0, 5, 2.5), cap_c)
+			draw_rect(Rect2(-1.0, -7.0, 2, 2.0), bottle_c)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

@@ -22,6 +22,7 @@ enum DefenseType {
 	HEAVY,
 	BARRIER,
 	TRAP,
+	REPAIR,
 }
 
 enum EnemyType {
@@ -37,6 +38,7 @@ const DEFENSE_ORDER: Array[int] = [
 	DefenseType.HEAVY,
 	DefenseType.BARRIER,
 	DefenseType.TRAP,
+	DefenseType.REPAIR,
 ]
 
 const DEFENSE_DEFS: Dictionary = {
@@ -95,6 +97,17 @@ const DEFENSE_DEFS: Dictionary = {
 		"damage": 4.5,
 		"slow_factor": 0.45,
 		"color": Color("#90be6d"),
+	},
+	DefenseType.REPAIR: {
+		"name": "Glue Repair",
+		"short": "REP",
+		"cost": 35,
+		"upg_base": 25,
+		"hp": 80.0,
+		"fire_rate": 1.0,
+		"heal": 8.0,
+		"radius": 1,
+		"color": Color("#48cae4"),
 	},
 }
 

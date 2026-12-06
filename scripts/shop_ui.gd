@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 7)
 	_panel.add_child(vbox)
 
 	# Header
@@ -116,15 +116,15 @@ func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> 
 
 	var lbl := Label.new()
 	lbl.text = label_text
-	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_font_size_override("font_size", 24)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(lbl)
 
 	var btn := _make_btn("Lv 0 | 10", func() -> void:
 		upgrade_requested.emit(id)
 	)
-	btn.custom_minimum_size = Vector2(180, 34)
-	btn.pivot_offset = Vector2(90, 17)
+	btn.custom_minimum_size = Vector2(180, 30)
+	btn.pivot_offset = Vector2(90, 15)
 	btn.mouse_entered.connect(func() -> void: _set_hovered(id))
 	row.add_child(btn)
 	_buttons[id] = btn
@@ -132,7 +132,7 @@ func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> 
 func _make_btn(text: String, on_press: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.add_theme_font_size_override("font_size", 26)
+	btn.add_theme_font_size_override("font_size", 24)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(on_press)
 	btn.mouse_entered.connect(func() -> void:
@@ -267,6 +267,25 @@ func _update_stats_panel() -> void:
 				"Slow: %d%%\n\n" +
 				"Role:\n  Floor trap: slows &\n  deals periodic damage"
 			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_pct]
+		elif def_type == GameData.DefenseType.REPAIR:
+			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
+			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
+			var heal_cur := float(def["heal"]) * (1.0 + 0.22 * lv)
+			var heal_nxt := float(def["heal"]) * (1.0 + 0.22 * (lv + 1))
+			var hps_cur := heal_cur * rate_cur
+			var hps_nxt := heal_nxt * rate_nxt
+			var r_cur := 2 * (int(def["radius"]) + int(floor(float(lv) / 10.0))) + 1
+			var r_nxt := 2 * (int(def["radius"]) + int(floor(float(lv + 1) / 10.0))) + 1
+			_stats_body.text = (
+				"Level: %d -> %d\n" +
+				"Place Cost: %d Clips\n\n" +
+				"Tower HP: %d -> %d\n" +
+				"Heal/Tick: %.1f -> %.1f\n" +
+				"Tick Rate: %.2f -> %.2f/s\n" +
+				"Heal/s: %.1f -> %.1f\n" +
+				"Radius: %dx%d -> %dx%d\n\n" +
+				"Role:\n  Repairs nearby buildings\n  +radius every 10 levels"
+			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), heal_cur, heal_nxt, rate_cur, rate_nxt, hps_cur, hps_nxt, r_cur, r_cur, r_nxt, r_nxt]
 		else:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))

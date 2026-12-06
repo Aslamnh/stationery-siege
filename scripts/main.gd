@@ -7,8 +7,8 @@ enum Phase {
 	GAME_OVER,
 }
 
-const SLOT_DESTROY: int = 5
-const TOTAL_SLOTS: int = 6
+const SLOT_DESTROY: int = 6
+const TOTAL_SLOTS: int = 7
 const SPEED_STEPS: Array[float] = [1.0, 1.5, 2.0]
 
 var phase: int = Phase.PREP
@@ -29,6 +29,7 @@ var _projectiles: Array[Projectile] = []
 var _spawn_queue: Array[int] = []
 var _spawn_timer: float = 0.0
 var _damage_numbers: Array[Dictionary] = []
+var _glue_streams: Array[Dictionary] = []
 
 var _player: Player
 var _particles: ParticleManager
@@ -227,8 +228,8 @@ func _build_ui() -> void:
 	ui_root.add_child(bot_bg)
 
 	_slot_bar_label = Label.new()
-	_slot_bar_label.position = Vector2(14, 606)
-	_slot_bar_label.add_theme_font_size_override("font_size", 28)
+	_slot_bar_label.position = Vector2(12, 608)
+	_slot_bar_label.add_theme_font_size_override("font_size", 24)
 	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_slot_bar_label)
 
@@ -332,7 +333,7 @@ func handle_game_input(event: InputEvent) -> void:
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.keycode
-		if kc >= KEY_1 and kc <= KEY_6:
+		if kc >= KEY_1 and kc <= KEY_7:
 			var idx := kc - KEY_1
 			selected_slot = -1 if selected_slot == idx else idx
 			_refresh_hud()
@@ -464,6 +465,7 @@ func _try_place_defense(tile: Vector2i) -> void:
 	item.setup(def_type, tile, int(defense_levels[def_type]))
 	item.purchase_cost = cost
 	item.fired_projectile.connect(_on_spawn_projectile)
+	item.repaired_target.connect(_on_repaired_target)
 	item.destroyed.connect(_on_defense_destroyed)
 	add_child(item)
 	_grid_items[tile] = item
@@ -481,6 +483,16 @@ func _try_sell_defense(tile: Vector2i) -> void:
 	_grid_items.erase(tile)
 	item.queue_free()
 	_refresh_hud()
+
+func _on_repaired_target(from_pos: Vector2, to_pos: Vector2) -> void:
+	_particles.spawn_burst(to_pos, Color("#f8f9fa"), 4, 8.0, 22.0, 2, 0.3)
+	_particles.spawn_burst(to_pos, Color("#48cae4"), 3, 6.0, 18.0, 1, 0.25)
+	_glue_streams.append({
+		"from": from_pos,
+		"to": to_pos,
+		"life": 0.18,
+		"max_life": 0.18,
+	})
 
 func _on_defense_destroyed(item: DefenseItem) -> void:
 	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.BARRIER else Color("#adb5bd")
@@ -507,6 +519,7 @@ func _start_wave() -> void:
 		if is_instance_valid(lbl):
 			lbl.queue_free()
 	_damage_numbers.clear()
+	_glue_streams.clear()
 	_spawn_queue.clear()
 
 	var total_count := 5 + wave * 3
@@ -599,6 +612,7 @@ func _restart_game() -> void:
 		if is_instance_valid(lbl):
 			lbl.queue_free()
 	_damage_numbers.clear()
+	_glue_streams.clear()
 	_spawn_queue.clear()
 
 	wave = 1
@@ -663,8 +677,20 @@ func _process(delta: float) -> void:
 				_start_btn.visible = true
 				_refresh_hud()
 
+	# Update glue streams
+	var gi := _glue_streams.size() - 1
+	while gi >= 0:
+		_glue_streams[gi]["life"] -= delta
+		if _glue_streams[gi]["life"] <= 0.0:
+			_glue_streams.remove_at(gi)
+		gi -= 1
+
 	# Update defenses
-	for item in _grid_items.values():
+	for item: DefenseItem in _grid_items.values():
+		if item.type == GameData.DefenseType.REPAIR:
+			item.update_defense(delta, false)
+			item.update_repair(delta, _grid_items)
+			continue
 		var has_enemy := false
 		for e in _enemies:
 			if e.occupies_lane(item.grid_pos.y) and e.position.x >= item.position.x:
@@ -797,7 +823,7 @@ func _refresh_hud() -> void:
 		var prefix := ">" if i == selected_slot else ""
 		parts.append("%s%d:%s(%d)" % [prefix, i + 1, def["short"], get_place_cost(dt)])
 	var sell_prefix := ">" if selected_slot == SLOT_DESTROY else ""
-	parts.append("%s6:SELL" % sell_prefix)
+	parts.append("%s7:SELL" % sell_prefix)
 	_slot_bar_label.text = " ".join(parts)
 
 func _draw() -> void:
@@ -820,6 +846,11 @@ func _draw() -> void:
 		var y := r * GameData.TILE_SIZE
 		draw_line(Vector2(0, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
 
+	# Glue repair streams
+	for gs in _glue_streams:
+		var alpha := clampf(gs["life"] / gs["max_life"], 0.0, 1.0)
+		draw_line(gs["from"], gs["to"], Color(0.95, 0.98, 1.0, alpha), 1.5)
+
 	# Hovered buildable / sellable tile highlight
 	if phase != Phase.GAME_OVER and not _shop_ui.visible and selected_slot != -1:
 		var tile := GameData.world_to_tile(get_global_mouse_position())
@@ -833,4 +864,10 @@ func _draw() -> void:
 				var cost := get_place_cost(def_type)
 				var can_place := not _grid_items.has(tile) and paperclips >= cost
 				hl_color = Color(0.3, 0.9, 0.4, 0.28) if can_place else Color(0.95, 0.25, 0.25, 0.28)
+				if def_type == GameData.DefenseType.REPAIR:
+					var r := 1 + int(floor(float(defense_levels.get(GameData.DefenseType.REPAIR, 0)) / 10.0))
+					var rx := (tile.x - r) * GameData.TILE_SIZE
+					var ry := (tile.y - r) * GameData.TILE_SIZE
+					var rw := (2 * r + 1) * GameData.TILE_SIZE
+					draw_rect(Rect2(rx, ry, rw, rw), Color(0.28, 0.79, 0.89, 0.55), false, 1.0)
 			draw_rect(Rect2(tile.x * GameData.TILE_SIZE, tile.y * GameData.TILE_SIZE, GameData.TILE_SIZE, GameData.TILE_SIZE), hl_color)
