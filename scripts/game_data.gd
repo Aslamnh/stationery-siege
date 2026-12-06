@@ -2,15 +2,21 @@ class_name GameData
 extends RefCounted
 
 const TILE_SIZE: int = 16
-const GRID_COLS: int = 12
-const GRID_ROWS: int = 8
-const VIEWPORT_W: int = 192
-const VIEWPORT_H: int = 128
+const GRID_COLS: int = 16
+const GRID_ROWS: int = 12
+const VIEWPORT_W: int = 256
+const VIEWPORT_H: int = 192
+const UI_SCALE: float = 4.0
+const UI_W: int = 1024
+const UI_H: int = 768
 
-const BASE_COL: int = 0
-const BUILD_MIN_COL: int = 1
-const BUILD_MAX_COL: int = 7
-const SPAWN_MIN_COL: int = 8
+const PLAYABLE_MIN_ROW: int = 2
+const PLAYABLE_MAX_ROW: int = 9
+const BASE_END_COL: int = 1
+const SHOP_ZONE_COL: int = 2
+const BUILD_MIN_COL: int = 3
+const BUILD_MAX_COL: int = 12
+const SPAWN_MIN_COL: int = 13
 
 const PREP_DURATION: float = 15.0
 const INITIAL_PAPERCLIPS: int = 60
@@ -174,3 +180,9 @@ static func tile_to_world_center(col: int, row: int) -> Vector2:
 
 static func world_to_tile(pos: Vector2) -> Vector2i:
 	return Vector2i(int(floor(pos.x / TILE_SIZE)), int(floor(pos.y / TILE_SIZE)))
+
+static func is_playable_row(row: int) -> bool:
+	return row >= PLAYABLE_MIN_ROW and row <= PLAYABLE_MAX_ROW
+
+static func is_buildable_tile(tile: Vector2i) -> bool:
+	return tile.x >= BUILD_MIN_COL and tile.x <= BUILD_MAX_COL and is_playable_row(tile.y)

@@ -27,8 +27,8 @@ func _ready() -> void:
 
 	# Left Panel: Shop (horizontally left, vertically centered)
 	_panel = PanelContainer.new()
-	_panel.position = Vector2(24, 76)
-	_panel.size = Vector2(540, 488)
+	_panel.position = Vector2(24, 140)
+	_panel.size = Vector2(560, 488)
 	_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#e9c46a")))
 	add_child(_panel)
 
@@ -78,8 +78,8 @@ func _ready() -> void:
 
 	# Right Panel: Live Stats & Upgrade Preview
 	_stats_panel = PanelContainer.new()
-	_stats_panel.position = Vector2(580, 76)
-	_stats_panel.size = Vector2(356, 488)
+	_stats_panel.position = Vector2(600, 140)
+	_stats_panel.size = Vector2(400, 488)
 	_stats_panel.add_theme_stylebox_override("panel", _make_panel_style(Color("#a8dadc")))
 	add_child(_stats_panel)
 

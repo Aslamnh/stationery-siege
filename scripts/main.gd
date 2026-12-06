@@ -61,7 +61,7 @@ func _ready() -> void:
 	add_child(_particles)
 
 	_player = Player.new()
-	_player.position = Vector2(28, 64)
+	_player.position = Vector2(56, 96)
 	_player.z_index = 5
 	_player.fired_projectile.connect(_on_spawn_projectile)
 	add_child(_player)
@@ -127,11 +127,11 @@ func _build_ui() -> void:
 		ui_root.theme = theme
 	canvas.add_child(ui_root)
 
-	# Top HUD bar (960x640 UI resolution)
+	# Top HUD bar (1024x768 UI resolution)
 	var top_bg := ColorRect.new()
 	top_bg.color = Color(0.08, 0.1, 0.14, 0.78)
 	top_bg.position = Vector2(0, 0)
-	top_bg.size = Vector2(960, 40)
+	top_bg.size = Vector2(GameData.UI_W, 40)
 	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(top_bg)
 
@@ -155,7 +155,7 @@ func _build_ui() -> void:
 
 	_speed_btn = Button.new()
 	_speed_btn.text = "1x"
-	_speed_btn.position = Vector2(636, 4)
+	_speed_btn.position = Vector2(700, 4)
 	_speed_btn.size = Vector2(80, 32)
 	_speed_btn.add_theme_font_size_override("font_size", 28)
 	_speed_btn.focus_mode = Control.FOCUS_NONE
@@ -167,7 +167,7 @@ func _build_ui() -> void:
 
 	_auto_skip_btn = Button.new()
 	_auto_skip_btn.text = "AUTO:OFF"
-	_auto_skip_btn.position = Vector2(724, 4)
+	_auto_skip_btn.position = Vector2(788, 4)
 	_auto_skip_btn.size = Vector2(124, 32)
 	_auto_skip_btn.add_theme_font_size_override("font_size", 26)
 	_auto_skip_btn.focus_mode = Control.FOCUS_NONE
@@ -179,7 +179,7 @@ func _build_ui() -> void:
 
 	_start_btn = Button.new()
 	_start_btn.text = "SKIP"
-	_start_btn.position = Vector2(856, 4)
+	_start_btn.position = Vector2(920, 4)
 	_start_btn.size = Vector2(90, 32)
 	_start_btn.add_theme_font_size_override("font_size", 30)
 	_start_btn.focus_mode = Control.FOCUS_NONE
@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	ui_root.add_child(_start_btn)
 
 	_enemies_left_label = Label.new()
-	_enemies_left_label.position = Vector2(636, 44)
+	_enemies_left_label.position = Vector2(700, 44)
 	_enemies_left_label.size = Vector2(310, 26)
 	_enemies_left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_enemies_left_label.add_theme_font_size_override("font_size", 24)
@@ -202,7 +202,7 @@ func _build_ui() -> void:
 	ui_root.add_child(_enemies_left_label)
 
 	_score_label = Label.new()
-	_score_label.position = Vector2(330, 44)
+	_score_label.position = Vector2(362, 44)
 	_score_label.size = Vector2(300, 26)
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_score_label.add_theme_font_size_override("font_size", 24)
@@ -222,13 +222,13 @@ func _build_ui() -> void:
 	# Bottom Slot Bar
 	var bot_bg := ColorRect.new()
 	bot_bg.color = Color(0.08, 0.1, 0.14, 0.78)
-	bot_bg.position = Vector2(0, 604)
-	bot_bg.size = Vector2(960, 36)
+	bot_bg.position = Vector2(0, GameData.UI_H - 36)
+	bot_bg.size = Vector2(GameData.UI_W, 36)
 	bot_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(bot_bg)
 
 	_slot_bar_label = Label.new()
-	_slot_bar_label.position = Vector2(12, 608)
+	_slot_bar_label.position = Vector2(12, GameData.UI_H - 34)
 	_slot_bar_label.add_theme_font_size_override("font_size", 24)
 	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(_slot_bar_label)
@@ -252,7 +252,7 @@ func _build_ui() -> void:
 
 	var p_lbl := Label.new()
 	p_lbl.text = "PAUSED"
-	p_lbl.position = Vector2(280, 160)
+	p_lbl.position = Vector2(312, 220)
 	p_lbl.size = Vector2(400, 60)
 	p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p_lbl.add_theme_font_size_override("font_size", 48)
@@ -260,7 +260,7 @@ func _build_ui() -> void:
 
 	_pause_score_label = Label.new()
 	_pause_score_label.text = "Score: 0"
-	_pause_score_label.position = Vector2(280, 224)
+	_pause_score_label.position = Vector2(312, 284)
 	_pause_score_label.size = Vector2(400, 38)
 	_pause_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pause_score_label.add_theme_font_size_override("font_size", 32)
@@ -269,7 +269,7 @@ func _build_ui() -> void:
 
 	var resume_btn := Button.new()
 	resume_btn.text = "RESUME"
-	resume_btn.position = Vector2(380, 280)
+	resume_btn.position = Vector2(412, 340)
 	resume_btn.size = Vector2(200, 48)
 	resume_btn.add_theme_font_size_override("font_size", 32)
 	resume_btn.focus_mode = Control.FOCUS_NONE
@@ -278,7 +278,7 @@ func _build_ui() -> void:
 
 	var p_restart_btn := Button.new()
 	p_restart_btn.text = "RESTART"
-	p_restart_btn.position = Vector2(380, 344)
+	p_restart_btn.position = Vector2(412, 404)
 	p_restart_btn.size = Vector2(200, 48)
 	p_restart_btn.add_theme_font_size_override("font_size", 32)
 	p_restart_btn.focus_mode = Control.FOCUS_NONE
@@ -297,7 +297,7 @@ func _build_ui() -> void:
 	_game_over_panel.add_child(go_bg)
 
 	_game_over_label = Label.new()
-	_game_over_label.position = Vector2(230, 165)
+	_game_over_label.position = Vector2(262, 220)
 	_game_over_label.size = Vector2(500, 155)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_game_over_label.add_theme_font_size_override("font_size", 44)
@@ -305,7 +305,7 @@ func _build_ui() -> void:
 
 	var restart_btn := Button.new()
 	restart_btn.text = "RESTART"
-	restart_btn.position = Vector2(380, 340)
+	restart_btn.position = Vector2(412, 400)
 	restart_btn.size = Vector2(200, 52)
 	restart_btn.add_theme_font_size_override("font_size", 32)
 	restart_btn.focus_mode = Control.FOCUS_NONE
@@ -446,9 +446,7 @@ func get_sell_refund(def_type: int) -> int:
 	return int(floor(float(last_tier_cost) * 0.5))
 
 func _try_place_defense(tile: Vector2i) -> void:
-	if tile.x < GameData.BUILD_MIN_COL or tile.x > GameData.BUILD_MAX_COL:
-		return
-	if tile.y < 0 or tile.y >= GameData.GRID_ROWS:
+	if not GameData.is_buildable_tile(tile):
 		return
 	if _grid_items.has(tile):
 		return
@@ -543,7 +541,7 @@ func _spawn_next_enemy() -> void:
 	if _spawn_queue.is_empty():
 		return
 	var etype: int = _spawn_queue.pop_front()
-	var lane := randi_range(0, GameData.GRID_ROWS - 1)
+	var lane := randi_range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW)
 	var e := Enemy.new()
 	e.setup(etype, lane, wave)
 	e.z_index = 3
@@ -569,7 +567,7 @@ func _spawn_floating_number(world_pos: Vector2, text: String, color: Color, font
 	lbl.add_theme_constant_override("outline_size", 4)
 	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.position = world_pos * 5.0 + Vector2(randf_range(-14.0, 14.0), randf_range(-20.0, -8.0))
+	lbl.position = world_pos * GameData.UI_SCALE + Vector2(randf_range(-14.0, 14.0), randf_range(-20.0, -8.0))
 	_ui_root.add_child(lbl)
 	_damage_numbers.append({
 		"label": lbl,
@@ -629,7 +627,7 @@ func _restart_game() -> void:
 	score = 0
 	_player.velocity_level = 0
 	_player.damage_level = 0
-	_player.position = Vector2(28, 64)
+	_player.position = Vector2(56, 96)
 	for dt in GameData.DEFENSE_ORDER:
 		defense_levels[dt] = 0
 		placed_counts[dt] = 0
@@ -763,7 +761,7 @@ func _make_floating_prompt(text_color: Color) -> Label:
 func _place_prompt_near(lbl: Label, anchor_ui: Vector2, half_target_h: float) -> void:
 	lbl.reset_size()
 	var sz := lbl.get_combined_minimum_size()
-	var x := clampf(anchor_ui.x - sz.x * 0.5, 8.0, 960.0 - sz.x - 8.0)
+	var x := clampf(anchor_ui.x - sz.x * 0.5, 8.0, float(GameData.UI_W) - sz.x - 8.0)
 	var above_y := anchor_ui.y - half_target_h - sz.y - 4.0
 	var y := above_y
 	if above_y < 42.0:
@@ -776,20 +774,18 @@ func _update_prompt() -> void:
 		_shop_prompt_label.visible = false
 		return
 
-	const SCALE_UI: float = 5.0
-
 	# Shop prompt above/below player
 	if _player.is_in_shop_zone():
 		_shop_prompt_label.text = "(B) Buy"
 		_shop_prompt_label.visible = true
-		_place_prompt_near(_shop_prompt_label, _player.position * SCALE_UI, 28.0)
+		_place_prompt_near(_shop_prompt_label, _player.position * GameData.UI_SCALE, 24.0)
 	else:
 		_shop_prompt_label.visible = false
 
 	# Tile prompt above/below hovered tile
 	var tile_text := ""
 	var tile := GameData.world_to_tile(get_global_mouse_position())
-	if selected_slot != -1 and tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
+	if selected_slot != -1 and GameData.is_buildable_tile(tile):
 		if selected_slot == SLOT_DESTROY:
 			if _grid_items.has(tile):
 				var item: DefenseItem = _grid_items[tile]
@@ -807,8 +803,8 @@ func _update_prompt() -> void:
 	if tile_text != "":
 		_tile_prompt_label.text = tile_text
 		_tile_prompt_label.visible = true
-		var tile_center_ui := GameData.tile_to_world_center(tile.x, tile.y) * SCALE_UI
-		_place_prompt_near(_tile_prompt_label, tile_center_ui, float(GameData.TILE_SIZE) * 0.5 * SCALE_UI)
+		var tile_center_ui := GameData.tile_to_world_center(tile.x, tile.y) * GameData.UI_SCALE
+		_place_prompt_near(_tile_prompt_label, tile_center_ui, float(GameData.TILE_SIZE) * 0.5 * GameData.UI_SCALE)
 	else:
 		_tile_prompt_label.visible = false
 
@@ -834,24 +830,46 @@ func _refresh_hud() -> void:
 	_slot_bar_label.text = " ".join(parts)
 
 func _draw() -> void:
+	var ts := GameData.TILE_SIZE
+	var play_y := GameData.PLAYABLE_MIN_ROW * ts
+	var play_h := (GameData.PLAYABLE_MAX_ROW - GameData.PLAYABLE_MIN_ROW + 1) * ts
+
 	# Desk surface background
 	draw_rect(Rect2(0, 0, GameData.VIEWPORT_W, GameData.VIEWPORT_H), Color("#d4a373"))
 
-	# Base / Shop column (Col 0)
-	draw_rect(Rect2(0, 0, GameData.TILE_SIZE, GameData.VIEWPORT_H), Color("#3d405b"))
-	draw_line(Vector2(GameData.TILE_SIZE, 0), Vector2(GameData.TILE_SIZE, GameData.VIEWPORT_H), Color("#e9c46a"), 1.0)
+	# Base / Shop sprite area (Cols 0..1)
+	var base_w := (GameData.BASE_END_COL + 1) * ts
+	draw_rect(Rect2(0, play_y, base_w, play_h), Color("#3d405b"))
+	draw_rect(Rect2(3, play_y + 6, base_w - 6, play_h - 12), Color("#4a4e69"))
+	draw_line(Vector2(base_w, play_y), Vector2(base_w, play_y + play_h), Color("#e9c46a"), 1.0)
 
-	# Enemy entry columns (Cols 8..11)
-	var spawn_x := GameData.SPAWN_MIN_COL * GameData.TILE_SIZE
-	draw_rect(Rect2(spawn_x, 0, GameData.VIEWPORT_W - spawn_x, GameData.VIEWPORT_H), Color("#bc8a5f"))
+	# Green Shop Interaction Zone (Col 2)
+	var shop_x := GameData.SHOP_ZONE_COL * ts
+	draw_rect(Rect2(shop_x, play_y, ts, play_h), Color(0.22, 0.72, 0.36, 0.48))
+	draw_rect(Rect2(shop_x, play_y, ts, play_h), Color("#52b788"), false, 1.0)
 
-	# 12x8 Grid lines
-	for c in range(1, GameData.GRID_COLS):
-		var x := c * GameData.TILE_SIZE
-		draw_line(Vector2(x, 0), Vector2(x, GameData.VIEWPORT_H), Color(0, 0, 0, 0.1), 1.0)
-	for r in range(1, GameData.GRID_ROWS):
-		var y := r * GameData.TILE_SIZE
-		draw_line(Vector2(0, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
+	# Enemy entry / no-build columns (Cols 13..15)
+	var spawn_x := GameData.SPAWN_MIN_COL * ts
+	draw_rect(Rect2(spawn_x, play_y, GameData.VIEWPORT_W - spawn_x, play_h), Color("#bc8a5f"))
+
+	# Playable 16x8 Grid lines
+	for c in range(GameData.BUILD_MIN_COL, GameData.GRID_COLS):
+		var x := c * ts
+		draw_line(Vector2(x, play_y), Vector2(x, play_y + play_h), Color(0, 0, 0, 0.1), 1.0)
+	for r in range(GameData.PLAYABLE_MIN_ROW + 1, GameData.PLAYABLE_MAX_ROW + 1):
+		var y := r * ts
+		draw_line(Vector2(base_w, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.1), 1.0)
+
+	# Top 2 rows & Bottom 2 rows inaccessible barrier blocks
+	for r in range(GameData.GRID_ROWS):
+		if GameData.is_playable_row(r):
+			continue
+		for c in range(GameData.GRID_COLS):
+			var bx := c * ts
+			var by := r * ts
+			draw_rect(Rect2(bx, by, ts, ts), Color("#5c4033"))
+			draw_rect(Rect2(bx + 1, by + 1, ts - 2, ts - 2), Color("#6f4e37"))
+			draw_rect(Rect2(bx + 2, by + 2, ts - 4, 2), Color("#8b634b"))
 
 	# Glue repair streams
 	for gs in _glue_streams:
@@ -861,7 +879,7 @@ func _draw() -> void:
 	# Hovered buildable / sellable tile highlight
 	if phase != Phase.GAME_OVER and not _shop_ui.visible and selected_slot != -1:
 		var tile := GameData.world_to_tile(get_global_mouse_position())
-		if tile.x >= GameData.BUILD_MIN_COL and tile.x <= GameData.BUILD_MAX_COL and tile.y >= 0 and tile.y < GameData.GRID_ROWS:
+		if GameData.is_buildable_tile(tile):
 			var hl_color: Color
 			if selected_slot == SLOT_DESTROY:
 				var can_sell := _grid_items.has(tile)

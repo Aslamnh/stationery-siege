@@ -29,7 +29,7 @@ func setup(p_type: int, p_lane: int, wave_num: int) -> void:
 	type = p_type
 	var def: Dictionary = GameData.ENEMY_DEFS[type]
 	lane_count = int(def["lanes"])
-	lane_start = clampi(p_lane, 0, GameData.GRID_ROWS - lane_count)
+	lane_start = clampi(p_lane, GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW - lane_count + 1)
 
 	# Scale enemy HP and DMG every 5 waves (wave 5, 10, 15, ...)
 	var tier := int(floor(float(wave_num) / 5.0))
@@ -100,7 +100,7 @@ func update_enemy(delta: float, blocking_defenses: Array, floor_traps: Array) ->
 	else:
 		var spd := base_speed * _slow_factor
 		position.x -= spd * delta
-		if position.x <= float(GameData.TILE_SIZE):
+		if position.x <= float((GameData.BASE_END_COL + 1) * GameData.TILE_SIZE):
 			reached_base.emit(self, base_damage)
 			return
 

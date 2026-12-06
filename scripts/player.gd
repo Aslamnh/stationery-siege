@@ -27,7 +27,8 @@ func get_barrel_count() -> int:
 	return 1 + int(floor(float(velocity_level + damage_level) / 10.0))
 
 func is_in_shop_zone() -> bool:
-	return position.x <= float(GameData.TILE_SIZE) + 6.0
+	var tile := GameData.world_to_tile(position)
+	return tile.x == GameData.SHOP_ZONE_COL and GameData.is_playable_row(tile.y)
 
 func _process(delta: float) -> void:
 	var move_dir := Vector2(
@@ -43,8 +44,11 @@ func _process(delta: float) -> void:
 	else:
 		_walk_bob = 0.0
 
-	position.x = clampf(position.x, 6.0, float(GameData.VIEWPORT_W) - 6.0)
-	position.y = clampf(position.y, 12.0, float(GameData.VIEWPORT_H) - 6.0)
+	var min_x := float((GameData.BASE_END_COL + 1) * GameData.TILE_SIZE) + 4.0
+	var min_y := float(GameData.PLAYABLE_MIN_ROW * GameData.TILE_SIZE) + 6.0
+	var max_y := float((GameData.PLAYABLE_MAX_ROW + 1) * GameData.TILE_SIZE) - 6.0
+	position.x = clampf(position.x, min_x, float(GameData.VIEWPORT_W) - 6.0)
+	position.y = clampf(position.y, min_y, max_y)
 
 	var mouse_pos := get_global_mouse_position()
 	if mouse_pos.distance_squared_to(_last_mouse_pos) > 0.5:
