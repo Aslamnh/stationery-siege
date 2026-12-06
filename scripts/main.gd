@@ -36,6 +36,7 @@ var _glue_streams: Array[Dictionary] = []
 var _player: Player
 var _particles: ParticleManager
 var _ui_root: Control
+var _hud_root: Control
 var _menu_ui: MenuUI
 var _shop_ui: ShopUI
 var _hud_label: Label
@@ -134,13 +135,19 @@ func _build_ui() -> void:
 		ui_root.theme = theme
 	canvas.add_child(ui_root)
 
+	_hud_root = Control.new()
+	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.visible = false
+	ui_root.add_child(_hud_root)
+
 	# Top HUD bar (1024x768 UI resolution)
 	var top_bg := ColorRect.new()
 	top_bg.color = Color(0.08, 0.1, 0.14, 0.78)
 	top_bg.position = Vector2(0, 0)
 	top_bg.size = Vector2(GameData.UI_W, 40)
 	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(top_bg)
+	_hud_root.add_child(top_bg)
 
 	_pause_btn = Button.new()
 	_pause_btn.text = "PAUSE"
@@ -152,13 +159,13 @@ func _build_ui() -> void:
 	_pause_btn.pressed.connect(_toggle_pause)
 	_pause_btn.mouse_entered.connect(func() -> void: _pause_btn.scale = Vector2(1.06, 1.06))
 	_pause_btn.mouse_exited.connect(func() -> void: _pause_btn.scale = Vector2.ONE)
-	ui_root.add_child(_pause_btn)
+	_hud_root.add_child(_pause_btn)
 
 	_hud_label = Label.new()
 	_hud_label.position = Vector2(108, 4)
 	_hud_label.add_theme_font_size_override("font_size", 32)
 	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(_hud_label)
+	_hud_root.add_child(_hud_label)
 
 	_speed_btn = Button.new()
 	_speed_btn.text = "1x"
@@ -170,7 +177,7 @@ func _build_ui() -> void:
 	_speed_btn.pressed.connect(_cycle_speed)
 	_speed_btn.mouse_entered.connect(func() -> void: _speed_btn.scale = Vector2(1.06, 1.06))
 	_speed_btn.mouse_exited.connect(func() -> void: _speed_btn.scale = Vector2.ONE)
-	ui_root.add_child(_speed_btn)
+	_hud_root.add_child(_speed_btn)
 
 	_auto_skip_btn = Button.new()
 	_auto_skip_btn.text = "AUTO:OFF"
@@ -182,7 +189,7 @@ func _build_ui() -> void:
 	_auto_skip_btn.pressed.connect(_toggle_auto_skip)
 	_auto_skip_btn.mouse_entered.connect(func() -> void: _auto_skip_btn.scale = Vector2(1.06, 1.06))
 	_auto_skip_btn.mouse_exited.connect(func() -> void: _auto_skip_btn.scale = Vector2.ONE)
-	ui_root.add_child(_auto_skip_btn)
+	_hud_root.add_child(_auto_skip_btn)
 
 	_start_btn = Button.new()
 	_start_btn.text = "SKIP"
@@ -194,7 +201,7 @@ func _build_ui() -> void:
 	_start_btn.pressed.connect(_start_wave)
 	_start_btn.mouse_entered.connect(func() -> void: _start_btn.scale = Vector2(1.06, 1.06))
 	_start_btn.mouse_exited.connect(func() -> void: _start_btn.scale = Vector2.ONE)
-	ui_root.add_child(_start_btn)
+	_hud_root.add_child(_start_btn)
 
 	_enemies_left_label = Label.new()
 	_enemies_left_label.position = Vector2(700, 44)
@@ -206,7 +213,7 @@ func _build_ui() -> void:
 	_enemies_left_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	_enemies_left_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_enemies_left_label.visible = false
-	ui_root.add_child(_enemies_left_label)
+	_hud_root.add_child(_enemies_left_label)
 
 	_score_label = Label.new()
 	_score_label.position = Vector2(362, 44)
@@ -217,7 +224,7 @@ func _build_ui() -> void:
 	_score_label.add_theme_constant_override("outline_size", 4)
 	_score_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	_score_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(_score_label)
+	_hud_root.add_child(_score_label)
 
 	# Small semi-transparent black Preparation Time box below Score
 	_prep_box = PanelContainer.new()
@@ -228,7 +235,7 @@ func _build_ui() -> void:
 	prep_style.bg_color = Color(0.05, 0.06, 0.09, 0.72)
 	prep_style.set_content_margin_all(6)
 	_prep_box.add_theme_stylebox_override("panel", prep_style)
-	ui_root.add_child(_prep_box)
+	_hud_root.add_child(_prep_box)
 
 	var prep_vbox := VBoxContainer.new()
 	prep_vbox.add_theme_constant_override("separation", 2)
@@ -253,10 +260,10 @@ func _build_ui() -> void:
 
 	# Floating contextual prompts
 	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
-	ui_root.add_child(_tile_prompt_label)
+	_hud_root.add_child(_tile_prompt_label)
 
 	_shop_prompt_label = _make_floating_prompt(Color("#a8dadc"))
-	ui_root.add_child(_shop_prompt_label)
+	_hud_root.add_child(_shop_prompt_label)
 
 	# Bottom Slot Bar
 	var bot_bg := ColorRect.new()
@@ -264,13 +271,13 @@ func _build_ui() -> void:
 	bot_bg.position = Vector2(0, GameData.UI_H - 36)
 	bot_bg.size = Vector2(GameData.UI_W, 36)
 	bot_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(bot_bg)
+	_hud_root.add_child(bot_bg)
 
 	_slot_bar_label = Label.new()
 	_slot_bar_label.position = Vector2(12, GameData.UI_H - 34)
 	_slot_bar_label.add_theme_font_size_override("font_size", 24)
 	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(_slot_bar_label)
+	_hud_root.add_child(_slot_bar_label)
 
 	# Shop UI
 	_shop_ui = ShopUI.new()
@@ -700,6 +707,7 @@ func _restart_game() -> void:
 	_pause_btn.text = "PAUSE"
 	_game_over_panel.visible = false
 	_start_btn.visible = true
+	_hud_root.visible = true
 	_refresh_hud()
 	_update_cursor()
 	_save_current_game()
@@ -767,6 +775,7 @@ func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
 	_pause_btn.text = "PAUSE"
 	_game_over_panel.visible = false
 	_start_btn.visible = true
+	_hud_root.visible = true
 	_refresh_hud()
 	_update_cursor()
 
@@ -812,6 +821,7 @@ func _return_to_menu() -> void:
 	_pause_panel.visible = false
 	_game_over_panel.visible = false
 	_shop_ui.visible = false
+	_hud_root.visible = false
 	get_tree().paused = true
 	_menu_ui.open_menu()
 	_update_cursor()

@@ -16,22 +16,39 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	# Blurred + semi-transparent dark gray/black overlay over the game behind
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.08, 0.1, 0.72)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bbc := BackBufferCopy.new()
+	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	add_child(bbc)
+
+	var blur_rect := ColorRect.new()
+	blur_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var shader := Shader.new()
 	shader.code = """
 shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 void fragment() {
-	vec4 blurred = textureLod(screen_tex, SCREEN_UV, 2.2);
-	COLOR = vec4(mix(blurred.rgb, vec3(0.07, 0.08, 0.1), 0.70), 1.0);
+	vec2 px = SCREEN_PIXEL_SIZE * 2.5;
+	vec4 c = texture(screen_tex, SCREEN_UV) * 0.2;
+	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, -px.y)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(0.0, -px.y)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(px.x, -px.y)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, 0.0)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(px.x, 0.0)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, px.y)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(0.0, px.y)) * 0.1;
+	c += texture(screen_tex, SCREEN_UV + vec2(px.x, px.y)) * 0.1;
+	COLOR = vec4(c.rgb, 1.0);
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	bg.material = mat
-	add_child(bg)
+	blur_rect.material = mat
+	add_child(blur_rect)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.06, 0.08, 0.68)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
 
 	# Outer dark border
 	var border := Panel.new()
