@@ -15,10 +15,22 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	# Warm desk background matching mockup
+	# Blurred + semi-transparent dark gray/black overlay over the game behind
 	var bg := ColorRect.new()
-	bg.color = Color("#c67d2d")
+	bg.color = Color(0.07, 0.08, 0.1, 0.72)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+void fragment() {
+	vec4 blurred = textureLod(screen_tex, SCREEN_UV, 2.2);
+	COLOR = vec4(mix(blurred.rgb, vec3(0.07, 0.08, 0.1), 0.70), 1.0);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	bg.material = mat
 	add_child(bg)
 
 	# Outer dark border
@@ -171,7 +183,7 @@ func _refresh_save_slots() -> void:
 		else:
 			btn.text = "+ New Game"
 			btn.add_theme_font_size_override("font_size", 32)
-			btn.add_theme_color_override("font_color", Color("#1d2432"))
+			btn.add_theme_color_override("font_color", Color("#f1faee"))
 			btn.pressed.connect(func() -> void:
 				_pending_slot = i
 				_show_page(_diff_page)
@@ -249,34 +261,47 @@ func _make_diff_card(
 	card.add_theme_stylebox_override("hover", hover)
 	card.add_theme_stylebox_override("pressed", hover)
 
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(margin)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(inner)
+
 	var lbl := Label.new()
 	lbl.text = heading_text
-	lbl.position = Vector2(20, 20)
-	lbl.size = Vector2(250, 44)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 40)
 	lbl.add_theme_color_override("font_color", title_color)
 	lbl.add_theme_constant_override("outline_size", 4)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(lbl)
+	inner.add_child(lbl)
 
 	var ul := ColorRect.new()
 	ul.color = Color.BLACK
-	ul.position = Vector2(55, 68)
-	ul.size = Vector2(180, 3)
+	ul.custom_minimum_size = Vector2(180, 3)
+	ul.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ul.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(ul)
+	inner.add_child(ul)
 
 	var desc := Label.new()
 	desc.text = desc_text
-	desc.position = Vector2(20, 92)
-	desc.size = Vector2(250, 270)
+	desc.custom_minimum_size = Vector2(246, 0)
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 24)
+	desc.add_theme_font_size_override("font_size", 22)
 	desc.add_theme_color_override("font_color", Color("#f1faee"))
 	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(desc)
+	inner.add_child(desc)
 
 	card.pressed.connect(func() -> void:
 		var data := SaveManager.create_new_save(_pending_slot, diff_id)
@@ -341,5 +366,5 @@ func _build_options_page() -> void:
 	controls_lbl.position = Vector2(262, 310)
 	controls_lbl.size = Vector2(500, 280)
 	controls_lbl.add_theme_font_size_override("font_size", 26)
-	controls_lbl.add_theme_color_override("font_color", Color("#1d2432"))
+	controls_lbl.add_theme_color_override("font_color", Color("#f1faee"))
 	_options_page.add_child(controls_lbl)
