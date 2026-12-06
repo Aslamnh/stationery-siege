@@ -351,14 +351,17 @@ func _build_ui() -> void:
 	resume_btn.pressed.connect(_toggle_pause)
 	_pause_panel.add_child(resume_btn)
 
-	var p_restart_btn := Button.new()
-	p_restart_btn.text = "RESTART"
-	p_restart_btn.position = Vector2(412, 404)
-	p_restart_btn.size = Vector2(200, 48)
-	p_restart_btn.add_theme_font_size_override("font_size", 32)
-	p_restart_btn.focus_mode = Control.FOCUS_NONE
-	p_restart_btn.pressed.connect(_restart_game)
-	_pause_panel.add_child(p_restart_btn)
+	var p_options_btn := Button.new()
+	p_options_btn.text = "OPTIONS"
+	p_options_btn.position = Vector2(412, 404)
+	p_options_btn.size = Vector2(200, 48)
+	p_options_btn.add_theme_font_size_override("font_size", 32)
+	p_options_btn.focus_mode = Control.FOCUS_NONE
+	p_options_btn.pressed.connect(func() -> void:
+		_pause_panel.visible = false
+		_menu_ui.open_options_from_pause()
+	)
+	_pause_panel.add_child(p_options_btn)
 
 	var p_menu_btn := Button.new()
 	p_menu_btn.text = "MAIN MENU"
@@ -453,6 +456,7 @@ func _build_ui() -> void:
 	# Main Menu UI
 	_menu_ui = MenuUI.new()
 	_menu_ui.start_save_requested.connect(_on_start_save_requested)
+	_menu_ui.options_closed_from_pause.connect(func() -> void: _pause_panel.visible = true)
 	ui_root.add_child(_menu_ui)
 
 func handle_game_input(event: InputEvent) -> void:

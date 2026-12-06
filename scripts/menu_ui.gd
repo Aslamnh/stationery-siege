@@ -2,6 +2,7 @@ class_name MenuUI
 extends Control
 
 signal start_save_requested(slot_idx: int, save_data: Dictionary)
+signal options_closed_from_pause()
 
 var _main_page: Control
 var _save_page: Control
@@ -11,6 +12,7 @@ var _slot_container: VBoxContainer
 var _pending_slot: int = 0
 var _fullscreen_btn: Button
 var _is_fullscreen: bool = false
+var _from_pause: bool = false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -43,8 +45,14 @@ func _ready() -> void:
 	_show_page(_main_page)
 
 func open_menu() -> void:
+	_from_pause = false
 	visible = true
 	_show_page(_main_page)
+
+func open_options_from_pause() -> void:
+	_from_pause = true
+	visible = true
+	_show_page(_options_page)
 
 func _show_page(page: Control) -> void:
 	_main_page.visible = (page == _main_page)
@@ -308,7 +316,12 @@ func _build_options_page() -> void:
 	add_child(_options_page)
 
 	_options_page.add_child(_make_sprite_btn("back", Vector2(40, 36), Vector2(60, 68), func() -> void:
-		_show_page(_main_page)
+		if _from_pause:
+			_from_pause = false
+			visible = false
+			options_closed_from_pause.emit()
+		else:
+			_show_page(_main_page)
 	))
 
 	var title := Label.new()
