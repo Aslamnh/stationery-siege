@@ -36,9 +36,9 @@ const DEFENSE_ORDER: Array[int] = [
 	DefenseType.RAPID,
 	DefenseType.BALANCED,
 	DefenseType.HEAVY,
+	DefenseType.REPAIR,
 	DefenseType.BARRIER,
 	DefenseType.TRAP,
-	DefenseType.REPAIR,
 ]
 
 const DEFENSE_DEFS: Dictionary = {
