@@ -10,6 +10,7 @@ var _options_page: Control
 var _slot_container: VBoxContainer
 var _pending_slot: int = 0
 var _fullscreen_btn: Button
+var _is_fullscreen: bool = false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -333,15 +334,7 @@ func _build_options_page() -> void:
 	_fullscreen_btn.size = Vector2(600, 52)
 	_fullscreen_btn.add_theme_font_size_override("font_size", 32)
 	_fullscreen_btn.focus_mode = Control.FOCUS_NONE
-	_fullscreen_btn.pressed.connect(func() -> void:
-		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		if is_fs:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			_fullscreen_btn.text = "Display: Windowed (1024x768)"
-		else:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-			_fullscreen_btn.text = "Display: Fullscreen"
-	)
+	_fullscreen_btn.pressed.connect(_toggle_display_mode)
 	_options_page.add_child(_fullscreen_btn)
 
 	var controls_lbl := Label.new()
@@ -359,3 +352,23 @@ func _build_options_page() -> void:
 	controls_lbl.add_theme_font_size_override("font_size", 32)
 	controls_lbl.add_theme_color_override("font_color", Color("#f1faee"))
 	_options_page.add_child(controls_lbl)
+
+func _toggle_display_mode() -> void:
+	var win := get_window()
+	if win != null:
+		_is_fullscreen = (win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN) if not _is_fullscreen else true
+	_is_fullscreen = not _is_fullscreen
+	if _is_fullscreen:
+		if win != null:
+			win.mode = Window.MODE_FULLSCREEN
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_fullscreen_btn.text = "Display: Fullscreen"
+	else:
+		if win != null:
+			win.mode = Window.MODE_WINDOWED
+			win.size = Vector2i(GameData.UI_W, GameData.UI_H)
+			win.move_to_center()
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		_fullscreen_btn.text = "Display: Windowed (1024x768)"
