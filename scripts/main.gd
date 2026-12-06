@@ -56,6 +56,7 @@ var _pause_score_label: Label
 var _game_over_panel: Control
 var _game_over_label: Label
 var _crosshair_tex: ImageTexture
+var _blur_mat: ShaderMaterial
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
@@ -107,8 +108,34 @@ func _create_crosshair_texture() -> ImageTexture:
 	img.set_pixel(8, 8, Color("#f4d58d"))
 	return ImageTexture.create_from_image(img)
 
+func _get_blur_material() -> ShaderMaterial:
+	if _blur_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 px = TEXTURE_PIXEL_SIZE * 1.5;
+	vec4 c = texture(TEXTURE, UV) * 0.2;
+	c += texture(TEXTURE, UV + vec2(-px.x, -px.y)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(0.0, -px.y)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(px.x, -px.y)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(-px.x, 0.0)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(px.x, 0.0)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(-px.x, px.y)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(0.0, px.y)) * 0.1;
+	c += texture(TEXTURE, UV + vec2(px.x, px.y)) * 0.1;
+	COLOR = vec4(mix(c.rgb, vec3(0.05, 0.06, 0.08), 0.55), 1.0);
+}
+"""
+		_blur_mat = ShaderMaterial.new()
+		_blur_mat.shader = sh
+	return _blur_mat
+
 func _update_cursor() -> void:
 	var menu_open := _menu_ui != null and _menu_ui.visible
+	var sub_container := get_node_or_null("../..") as SubViewportContainer
+	if sub_container != null:
+		sub_container.material = _get_blur_material() if menu_open else null
 	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible and not menu_open
 	if use_crosshair and _crosshair_tex != null:
 		Input.set_custom_mouse_cursor(_crosshair_tex, Input.CURSOR_ARROW, Vector2(8, 8))

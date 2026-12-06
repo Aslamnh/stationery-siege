@@ -13,40 +13,14 @@ var _fullscreen_btn: Button
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	size = Vector2(GameData.UI_W, GameData.UI_H)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	# Blurred + semi-transparent dark gray/black overlay over the game behind
-	var bbc := BackBufferCopy.new()
-	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	add_child(bbc)
-
-	var blur_rect := ColorRect.new()
-	blur_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
-void fragment() {
-	vec2 px = SCREEN_PIXEL_SIZE * 2.5;
-	vec4 c = texture(screen_tex, SCREEN_UV) * 0.2;
-	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, -px.y)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(0.0, -px.y)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(px.x, -px.y)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, 0.0)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(px.x, 0.0)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(-px.x, px.y)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(0.0, px.y)) * 0.1;
-	c += texture(screen_tex, SCREEN_UV + vec2(px.x, px.y)) * 0.1;
-	COLOR = vec4(c.rgb, 1.0);
-}
-"""
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	blur_rect.material = mat
-	add_child(blur_rect)
-
+	# Semi-transparent dark gray/black tint over the blurred arena
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.06, 0.08, 0.68)
+	dim.color = Color(0.05, 0.06, 0.08, 0.62)
+	dim.position = Vector2.ZERO
+	dim.size = Vector2(GameData.UI_W, GameData.UI_H)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
