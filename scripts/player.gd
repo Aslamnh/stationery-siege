@@ -15,13 +15,13 @@ var _last_mouse_pos: Vector2 = Vector2.ZERO
 var _using_mouse_aim: bool = true
 
 func get_fire_rate() -> float:
-	return 6.0 + velocity_level * 0.65
+	return 2.2 + velocity_level * 0.25
 
 func get_proj_speed() -> float:
-	return 150.0 + velocity_level * 12.0
+	return 165.0 + velocity_level * 14.0
 
 func get_damage() -> float:
-	return 4.5 + damage_level * 1.4
+	return 12.0 + damage_level * 3.5
 
 func get_barrel_count() -> int:
 	return 1 + int(floor(float(velocity_level + damage_level) / 10.0))
@@ -94,13 +94,14 @@ func _draw() -> void:
 	var eye_x := 1.0 if cos(aim_angle) >= 0.0 else -1.0
 	draw_rect(Rect2(eye_x - 0.5, -4.0 + bob_y, 1.0, 1.0), Color("#1d3557"))
 
-	# Mechanical Pencil Shooter (rotates toward cursor)
+	# Mechanical Pencil Pistol (rotates toward cursor)
 	draw_set_transform(Vector2(0, bob_y), aim_angle, Vector2.ONE)
 	var rx := -_recoil
-	# Pencil case body (gatling-style)
-	draw_rect(Rect2(1.0 + rx, -2.0, 6.0, 4.0), Color("#e9c46a"))
-	draw_rect(Rect2(2.0 + rx, -1.5, 4.0, 1.0), Color("#f4a261"))
-	# Barrel tip
-	draw_rect(Rect2(7.0 + rx, -1.0, 2.5, 2.0), Color("#adb5bd"))
-	draw_rect(Rect2(9.5 + rx, -0.5, 1.0, 1.0), Color("#2b2d42"))
+	# Compact pistol grip & slide
+	draw_rect(Rect2(1.0 + rx, 0.5, 2.0, 2.5), Color("#6c757d"))
+	draw_rect(Rect2(1.0 + rx, -1.8, 4.5, 2.8), Color("#e9c46a"))
+	draw_rect(Rect2(1.8 + rx, -1.2, 3.0, 0.8), Color("#f4a261"))
+	# Short barrel tip
+	draw_rect(Rect2(5.5 + rx, -1.0, 2.0, 1.8), Color("#adb5bd"))
+	draw_rect(Rect2(7.5 + rx, -0.5, 1.0, 1.0), Color("#2b2d42"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

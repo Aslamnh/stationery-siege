@@ -192,15 +192,15 @@ func _update_stats_panel() -> void:
 	var vel_lv: int = _state["vel_lv"]
 	var dmg_lv: int = _state["dmg_lv"]
 	var barrels: int = _state["barrels"]
-	var cur_rate := 6.0 + vel_lv * 0.65
-	var cur_spd := 150.0 + vel_lv * 12.0
-	var cur_dmg := 4.5 + dmg_lv * 1.4
+	var cur_rate := 2.2 + vel_lv * 0.25
+	var cur_spd := 165.0 + vel_lv * 14.0
+	var cur_dmg := 12.0 + dmg_lv * 3.5
 
 	var cur_dps := cur_dmg * cur_rate * float(barrels)
 
 	if _hovered_id == "pencil_vel":
-		var next_rate := 6.0 + (vel_lv + 1) * 0.65
-		var next_spd := 150.0 + (vel_lv + 1) * 12.0
+		var next_rate := 2.2 + (vel_lv + 1) * 0.25
+		var next_spd := 165.0 + (vel_lv + 1) * 14.0
 		var next_barrels := 1 + int(floor(float(vel_lv + 1 + dmg_lv) / 10.0))
 		var next_dps := cur_dmg * next_rate * float(next_barrels)
 		_stats_title.text = "PENCIL RATE & SPD"
@@ -215,7 +215,7 @@ func _update_stats_panel() -> void:
 		return
 
 	if _hovered_id == "pencil_dmg":
-		var next_dmg := 4.5 + (dmg_lv + 1) * 1.4
+		var next_dmg := 12.0 + (dmg_lv + 1) * 3.5
 		var next_barrels := 1 + int(floor(float(vel_lv + dmg_lv + 1) / 10.0))
 		var next_dps := next_dmg * cur_rate * float(next_barrels)
 		_stats_title.text = "PENCIL DAMAGE"
