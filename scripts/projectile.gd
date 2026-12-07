@@ -19,6 +19,7 @@ var rot: float = 0.0
 var rot_speed: float = 0.0
 var radius: float = 2.5
 var _trail_pos: Vector2 = Vector2.ZERO
+var _lead_sprite: Sprite2D
 
 func setup(
 	p_kind: int,
@@ -41,6 +42,13 @@ func setup(
 		ProjKind.PENCIL_LEAD:
 			radius = 2.5
 			life = 1.8
+			if _lead_sprite == null:
+				_lead_sprite = Sprite2D.new()
+				_lead_sprite.texture = load("res://assets/player/pencil_projectile.png")
+				_lead_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				_lead_sprite.offset = Vector2(-11.0, 2.0)
+				add_child(_lead_sprite)
+			_lead_sprite.rotation = vel.angle()
 		ProjKind.RAPID_CHIP:
 			radius = 2.0
 			life = 1.6
@@ -66,10 +74,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	match kind:
 		ProjKind.PENCIL_LEAD:
-			draw_set_transform(Vector2.ZERO, vel.angle(), Vector2.ONE)
-			draw_rect(Rect2(-2.5, -0.8, 5.0, 1.6), Color("#2b2d42"))
-			draw_rect(Rect2(1.5, -0.5, 1.5, 1.0), Color("#111111"))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			pass
 		ProjKind.RAPID_CHIP:
 			draw_set_transform(Vector2.ZERO, rot, Vector2.ONE)
 			draw_rect(Rect2(-1.2, -1.2, 2.4, 2.4), Color("#ddb892"))

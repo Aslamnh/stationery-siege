@@ -10,9 +10,73 @@ var damage_level: int = 0
 
 var _fire_cooldown: float = 0.0
 var _recoil: float = 0.0
-var _walk_bob: float = 0.0
 var _last_mouse_pos: Vector2 = Vector2.ZERO
 var _using_mouse_aim: bool = true
+
+var _body_sprite: AnimatedSprite2D
+var _weapon_sprite: AnimatedSprite2D
+
+func _ready() -> void:
+	_body_sprite = AnimatedSprite2D.new()
+	_body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var body_frames := SpriteFrames.new()
+	_add_strip_frames(body_frames, "idle", "res://assets/player/player_idle.png", 8, 8.0, true)
+	_add_strip_frames(body_frames, "run", "res://assets/player/player_run.png", 8, 12.0, true)
+	if body_frames.has_animation("default"):
+		body_frames.remove_animation("default")
+	_body_sprite.sprite_frames = body_frames
+	_body_sprite.play("idle")
+	add_child(_body_sprite)
+
+	_weapon_sprite = AnimatedSprite2D.new()
+	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_weapon_sprite.z_index = 1
+	var wep_frames := SpriteFrames.new()
+	_add_strip_frames(wep_frames, "idle", "res://assets/player/weapon_idle.png", 1, 1.0, false)
+	_add_strip_frames(wep_frames, "shoot", "res://assets/player/weapon_shoot.png", 4, 20.0, false)
+	if wep_frames.has_animation("default"):
+		wep_frames.remove_animation("default")
+	_weapon_sprite.sprite_frames = wep_frames
+	_weapon_sprite.play("idle")
+	_weapon_sprite.animation_finished.connect(func() -> void:
+		if _weapon_sprite.animation == "shoot":
+			_weapon_sprite.play("idle")
+	)
+	add_child(_weapon_sprite)
+
+func _add_strip_frames(
+	frames: SpriteFrames,
+	anim_name: String,
+	tex_path: String,
+	count: int,
+	fps: float,
+	loop: bool
+) -> void:
+	var tex := load(tex_path) as Texture2D
+	if tex == null:
+		return
+	frames.add_animation(anim_name)
+	frames.set_animation_speed(anim_name, fps)
+	frames.set_animation_loop(anim_name, loop)
+	var fw := tex.get_width() / maxi(1, count)
+	var fh := tex.get_height()
+	for i in range(count):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = tex
+		atlas.region = Rect2(i * fw, 0, fw, fh)
+		frames.add_frame(anim_name, atlas)
+
+func reset_visuals() -> void:
+	aim_angle = 0.0
+	_recoil = 0.0
+	if _body_sprite != null:
+		_body_sprite.flip_h = false
+		_body_sprite.play("idle")
+	if _weapon_sprite != null:
+		_weapon_sprite.rotation = 0.0
+		_weapon_sprite.flip_v = false
+		_weapon_sprite.position = Vector2.ZERO
+		_weapon_sprite.play("idle")
 
 func get_fire_rate() -> float:
 	return 2.2 + velocity_level * 0.25
@@ -35,14 +99,12 @@ func _process(delta: float) -> void:
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_down") - Input.get_action_strength("move_up")
 	)
-	if move_dir.length_squared() > 0.0:
+	var is_moving := move_dir.length_squared() > 0.0
+	if is_moving:
 		move_dir = move_dir.normalized()
 		position += move_dir * move_speed * delta
-		_walk_bob += delta * 14.0
 		if not _using_mouse_aim:
 			aim_angle = move_dir.angle()
-	else:
-		_walk_bob = 0.0
 
 	var min_x := float((GameData.BASE_END_COL + 1) * GameData.TILE_SIZE) + 4.0
 	var min_y := float(GameData.PLAYABLE_MIN_ROW * GameData.TILE_SIZE) + 6.0
@@ -63,11 +125,23 @@ func _process(delta: float) -> void:
 	if Input.is_action_pressed("shoot") and _fire_cooldown <= 0.0:
 		_shoot()
 
-	queue_redraw()
+	var facing_left := cos(aim_angle) < 0.0
+	_body_sprite.flip_h = facing_left
+	var target_anim := "run" if is_moving else "idle"
+	if _body_sprite.animation != target_anim:
+		_body_sprite.play(target_anim)
+
+	var aim_dir := Vector2(cos(aim_angle), sin(aim_angle))
+	_weapon_sprite.rotation = aim_angle
+	_weapon_sprite.flip_v = facing_left
+	_weapon_sprite.position = -aim_dir * _recoil
 
 func _shoot() -> void:
 	_fire_cooldown = 1.0 / get_fire_rate()
 	_recoil = 2.0
+	_weapon_sprite.play("shoot")
+	_weapon_sprite.frame = 0
+
 	var barrels := get_barrel_count()
 	var dir := Vector2(cos(aim_angle), sin(aim_angle))
 	var perp := Vector2(-dir.y, dir.x)
@@ -76,32 +150,5 @@ func _shoot() -> void:
 	var spacing := 2.6
 	for i in range(barrels):
 		var offset_idx := float(i) - float(barrels - 1) * 0.5
-		var spawn_pos := position + dir * 7.0 + perp * (offset_idx * spacing)
+		var spawn_pos := position + dir * 11.0 + perp * (offset_idx * spacing)
 		fired_projectile.emit(Projectile.ProjKind.PENCIL_LEAD, spawn_pos, dir * spd, dmg, 0.0, 1)
-
-func _draw() -> void:
-	# Semi-transparent elliptical shadow for depth on desk
-	draw_set_transform(Vector2(0, 4.5), 0.0, Vector2(1.2, 0.55))
-	draw_circle(Vector2.ZERO, 4.5, Color(0.0, 0.0, 0.0, 0.28))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	var bob_y := sin(_walk_bob) * 0.8
-
-	# Simple character body (desk defender)
-	draw_rect(Rect2(-3.5, -2.0 + bob_y, 7.0, 6.0), Color("#2a9d8f"))
-	draw_circle(Vector2(0, -3.5 + bob_y), 3.2, Color("#f4d58d"))
-	# Eyes toward aim side
-	var eye_x := 1.0 if cos(aim_angle) >= 0.0 else -1.0
-	draw_rect(Rect2(eye_x - 0.5, -4.0 + bob_y, 1.0, 1.0), Color("#1d3557"))
-
-	# Mechanical Pencil Pistol (rotates toward cursor)
-	draw_set_transform(Vector2(0, bob_y), aim_angle, Vector2.ONE)
-	var rx := -_recoil
-	# Compact pistol grip & slide
-	draw_rect(Rect2(1.0 + rx, 0.5, 2.0, 2.5), Color("#6c757d"))
-	draw_rect(Rect2(1.0 + rx, -1.8, 4.5, 2.8), Color("#e9c46a"))
-	draw_rect(Rect2(1.8 + rx, -1.2, 3.0, 0.8), Color("#f4a261"))
-	# Short barrel tip
-	draw_rect(Rect2(5.5 + rx, -1.0, 2.0, 1.8), Color("#adb5bd"))
-	draw_rect(Rect2(7.5 + rx, -0.5, 1.0, 1.0), Color("#2b2d42"))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

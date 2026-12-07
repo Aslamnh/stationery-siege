@@ -934,6 +934,7 @@ func _start_demo_mode() -> void:
 	_clear_world_entities()
 	_player.set_process(false)
 	_player.position = Vector2(40, 96)
+	_player.reset_visuals()
 	_hud_root.visible = false
 	_shop_ui.visible = false
 	_pause_panel.visible = false
