@@ -123,7 +123,7 @@ func _ready() -> void:
 
 	_defense_layer = Node2D.new()
 	_defense_layer.y_sort_enabled = true
-	_defense_layer.z_index = 0
+	_defense_layer.z_index = 2
 	add_child(_defense_layer)
 
 	_bottom_border_layer = Node2D.new()
