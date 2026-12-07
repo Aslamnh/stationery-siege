@@ -41,19 +41,19 @@ const DIFFICULTY_DEFS: Dictionary = {
 }
 
 enum DefenseType {
-	RAPID,
-	BALANCED,
-	HEAVY,
-	BARRIER,
-	TRAP,
-	REPAIR,
+	SHARPENER,
+	NEEDLE_CANNON,
+	HOLE_PUNCH,
+	ERASER_WALL,
+	GLUE_TRAP,
+	GLUE_REPAIR,
 }
 
 enum EnemyType {
-	DUST_BUNNY,
-	BINDER,
+	PAPER_BALL,
+	BOOK,
 	SCISSORS,
-	ERASER_BOSS,
+	BOARD_ERASER,
 }
 
 enum EnemyTrait {
@@ -72,16 +72,16 @@ const TRAIT_COLORS: Dictionary = {
 }
 
 const DEFENSE_ORDER: Array[int] = [
-	DefenseType.RAPID,
-	DefenseType.BALANCED,
-	DefenseType.HEAVY,
-	DefenseType.REPAIR,
-	DefenseType.BARRIER,
-	DefenseType.TRAP,
+	DefenseType.SHARPENER,
+	DefenseType.NEEDLE_CANNON,
+	DefenseType.HOLE_PUNCH,
+	DefenseType.GLUE_REPAIR,
+	DefenseType.ERASER_WALL,
+	DefenseType.GLUE_TRAP,
 ]
 
 const DEFENSE_DEFS: Dictionary = {
-	DefenseType.RAPID: {
+	DefenseType.SHARPENER: {
 		"name": "Sharpener",
 		"short": "RPD",
 		"cost": 15,
@@ -92,8 +92,8 @@ const DEFENSE_DEFS: Dictionary = {
 		"proj_speed": 135.0,
 		"color": Color("#e07a5f"),
 	},
-	DefenseType.BALANCED: {
-		"name": "Needle Thrower",
+	DefenseType.NEEDLE_CANNON: {
+		"name": "Needle Cannon",
 		"short": "NDL",
 		"cost": 25,
 		"upg_base": 20,
@@ -104,7 +104,7 @@ const DEFENSE_DEFS: Dictionary = {
 		"pierce": 2,
 		"color": Color("#3d5a80"),
 	},
-	DefenseType.HEAVY: {
+	DefenseType.HOLE_PUNCH: {
 		"name": "Hole Punch",
 		"short": "HVY",
 		"cost": 45,
@@ -116,7 +116,7 @@ const DEFENSE_DEFS: Dictionary = {
 		"knockback": 10.0,
 		"color": Color("#6d597a"),
 	},
-	DefenseType.BARRIER: {
+	DefenseType.ERASER_WALL: {
 		"name": "Eraser Wall",
 		"short": "BLK",
 		"cost": 20,
@@ -126,7 +126,7 @@ const DEFENSE_DEFS: Dictionary = {
 		"damage": 0.0,
 		"color": Color("#f4a261"),
 	},
-	DefenseType.TRAP: {
+	DefenseType.GLUE_TRAP: {
 		"name": "Glue Trap",
 		"short": "TRP",
 		"cost": 18,
@@ -137,7 +137,7 @@ const DEFENSE_DEFS: Dictionary = {
 		"slow_factor": 0.70,
 		"color": Color("#90be6d"),
 	},
-	DefenseType.REPAIR: {
+	DefenseType.GLUE_REPAIR: {
 		"name": "Glue Repair",
 		"short": "REP",
 		"cost": 35,
@@ -151,8 +151,8 @@ const DEFENSE_DEFS: Dictionary = {
 }
 
 const ENEMY_DEFS: Dictionary = {
-	EnemyType.DUST_BUNNY: {
-		"name": "Dust Bunny",
+	EnemyType.PAPER_BALL: {
+		"name": "Paper Ball",
 		"hp": 14.0,
 		"speed": 23.0,
 		"reward": 3,
@@ -164,8 +164,8 @@ const ENEMY_DEFS: Dictionary = {
 		"lanes": 1,
 		"color": Color("#d8d2c5"),
 	},
-	EnemyType.BINDER: {
-		"name": "Thick Binder",
+	EnemyType.BOOK: {
+		"name": "Book",
 		"hp": 85.0,
 		"speed": 8.0,
 		"reward": 10,
@@ -178,7 +178,7 @@ const ENEMY_DEFS: Dictionary = {
 		"color": Color("#457b9d"),
 	},
 	EnemyType.SCISSORS: {
-		"name": "Open Scissors",
+		"name": "Scissors",
 		"hp": 36.0,
 		"speed": 15.0,
 		"reward": 7,
@@ -190,7 +190,7 @@ const ENEMY_DEFS: Dictionary = {
 		"lanes": 1,
 		"color": Color("#adb5bd"),
 	},
-	EnemyType.ERASER_BOSS: {
+	EnemyType.BOARD_ERASER: {
 		"name": "Board Eraser",
 		"hp": 320.0,
 		"speed": 5.5,
@@ -219,3 +219,18 @@ static func is_playable_row(row: int) -> bool:
 
 static func is_buildable_tile(tile: Vector2i) -> bool:
 	return tile.x >= BUILD_MIN_COL and tile.x <= BUILD_MAX_COL and is_playable_row(tile.y)
+
+static func make_cropped_atlas(tex_path: String) -> Texture2D:
+	var tex := load(tex_path) as Texture2D
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	var used := img.get_used_rect()
+	if used.size == Vector2i.ZERO:
+		return tex
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = Rect2(used)
+	return atlas

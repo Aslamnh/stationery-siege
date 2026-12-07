@@ -7,6 +7,7 @@ enum Phase {
 	GAME_OVER,
 }
 
+const HelpUIScript := preload("res://scripts/help_ui.gd")
 const SLOT_DESTROY: int = 6
 const TOTAL_SLOTS: int = 7
 const SPEED_STEPS: Array[float] = [1.0, 1.5, 2.0]
@@ -41,7 +42,10 @@ var _ui_root: Control
 var _hud_root: Control
 var _menu_ui: MenuUI
 var _shop_ui: ShopUI
+var _help_ui: HelpUIScript
 var _hud_label: Label
+var _hp_label: Label
+var _clips_label: Label
 var _pause_btn: Button
 var _speed_btn: Button
 var _auto_skip_btn: Button
@@ -50,8 +54,12 @@ var _enemies_left_label: Label
 var _score_label: Label
 var _prep_box: PanelContainer
 var _prep_timer_label: Label
-var _slot_bar_label: Label
+var _shop_hint_label: Label
+var _hotbar_name_label: Label
+var _hotbar_slots: Array[Dictionary] = []
+var _tile_prompt_box: HBoxContainer
 var _tile_prompt_label: Label
+var _tile_prompt_clip_icon: TextureRect
 var _shop_prompt_label: Label
 var _pause_panel: Control
 var _pause_score_label: Label
@@ -66,6 +74,7 @@ var _tex_tile_floor: Texture2D
 var _tex_tile_top_shadow: Texture2D
 var _tex_place_hl: Texture2D
 var _bottom_border_layer: Node2D
+var _defense_layer: Node2D
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
@@ -87,6 +96,35 @@ func _ready() -> void:
 	_tex_tile_floor = load("res://assets/env/tile_floor.png")
 	_tex_tile_top_shadow = load("res://assets/env/tile_top_shadow.png")
 	_tex_place_hl = load("res://assets/env/placement_highlight.png")
+
+	var npc_tex := load("res://assets/env/shop_npc_idle.png") as Texture2D
+	if npc_tex != null:
+		var npc_sprite := AnimatedSprite2D.new()
+		npc_sprite.centered = false
+		npc_sprite.position = Vector2(0, GameData.PLAYABLE_MIN_ROW * GameData.TILE_SIZE)
+		npc_sprite.z_index = 1
+		npc_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var npc_frames := SpriteFrames.new()
+		npc_frames.add_animation("idle")
+		npc_frames.set_animation_speed("idle", 8.0)
+		npc_frames.set_animation_loop("idle", true)
+		var fw := npc_tex.get_width() / 8
+		var fh := npc_tex.get_height()
+		for i in range(8):
+			var atlas := AtlasTexture.new()
+			atlas.atlas = npc_tex
+			atlas.region = Rect2(i * fw, 0, fw, fh)
+			npc_frames.add_frame("idle", atlas)
+		if npc_frames.has_animation("default"):
+			npc_frames.remove_animation("default")
+		npc_sprite.sprite_frames = npc_frames
+		npc_sprite.play("idle")
+		add_child(npc_sprite)
+
+	_defense_layer = Node2D.new()
+	_defense_layer.y_sort_enabled = true
+	_defense_layer.z_index = 0
+	add_child(_defense_layer)
 
 	_bottom_border_layer = Node2D.new()
 	_bottom_border_layer.z_index = 8
@@ -155,7 +193,8 @@ func _update_cursor() -> void:
 	var sub_container := get_node_or_null("../..") as SubViewportContainer
 	if sub_container != null:
 		sub_container.material = _get_blur_material() if menu_open else null
-	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible and not menu_open
+	var help_open := _help_ui != null and _help_ui.visible
+	var use_crosshair := phase != Phase.GAME_OVER and not get_tree().paused and not _shop_ui.visible and not menu_open and not help_open
 	if use_crosshair and _crosshair_tex != null:
 		Input.set_custom_mouse_cursor(_crosshair_tex, Input.CURSOR_ARROW, Vector2(8, 8))
 	else:
@@ -208,11 +247,43 @@ func _build_ui() -> void:
 	_pause_btn.mouse_exited.connect(func() -> void: _pause_btn.scale = Vector2.ONE)
 	_hud_root.add_child(_pause_btn)
 
+	var top_left_box := HBoxContainer.new()
+	top_left_box.position = Vector2(114, 4)
+	top_left_box.size = Vector2(560, 34)
+	top_left_box.add_theme_constant_override("separation", 6)
+	top_left_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(top_left_box)
+
+	_hp_label = Label.new()
+	_hp_label.text = "100"
+	_hp_label.add_theme_font_size_override("font_size", 32)
+	_hp_label.add_theme_color_override("font_color", Color("#f1faee"))
+	_hp_label.add_theme_constant_override("outline_size", 4)
+	_hp_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_box.add_child(_hp_label)
+
+	var hp_icon := TextureRect.new()
+	hp_icon.texture = _make_cropped_atlas("res://assets/ui/hp_icon.png")
+	hp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hp_icon.custom_minimum_size = Vector2(32, 28)
+	hp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_box.add_child(hp_icon)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(10, 0)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_box.add_child(spacer)
+
 	_hud_label = Label.new()
-	_hud_label.position = Vector2(114, 4)
 	_hud_label.add_theme_font_size_override("font_size", 32)
+	_hud_label.add_theme_color_override("font_color", Color("#f1faee"))
+	_hud_label.add_theme_constant_override("outline_size", 4)
+	_hud_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
 	_hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(_hud_label)
+	top_left_box.add_child(_hud_label)
 
 	_speed_btn = Button.new()
 	_speed_btn.text = "1x"
@@ -262,6 +333,32 @@ func _build_ui() -> void:
 	_enemies_left_label.visible = false
 	_hud_root.add_child(_enemies_left_label)
 
+	var clips_box := HBoxContainer.new()
+	clips_box.position = Vector2(684, 78)
+	clips_box.size = Vector2(326, 32)
+	clips_box.alignment = BoxContainer.ALIGNMENT_END
+	clips_box.add_theme_constant_override("separation", 6)
+	clips_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(clips_box)
+
+	_clips_label = Label.new()
+	_clips_label.text = "60"
+	_clips_label.add_theme_font_size_override("font_size", 32)
+	_clips_label.add_theme_color_override("font_color", Color("#a8dadc"))
+	_clips_label.add_theme_constant_override("outline_size", 4)
+	_clips_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_clips_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clips_box.add_child(_clips_label)
+
+	var clip_icon := TextureRect.new()
+	clip_icon.texture = load("res://assets/ui/clip_icon.png")
+	clip_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	clip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	clip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	clip_icon.custom_minimum_size = Vector2(32, 32)
+	clip_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clips_box.add_child(clip_icon)
+
 	_score_label = Label.new()
 	_score_label.position = Vector2(362, 44)
 	_score_label.size = Vector2(300, 32)
@@ -305,26 +402,154 @@ func _build_ui() -> void:
 	_prep_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prep_vbox.add_child(_prep_timer_label)
 
+	# Shop upgrade hint at top of playable area, right next to shop during Prep
+	_shop_hint_label = Label.new()
+	_shop_hint_label.text = "<-- UPGRADES IN SHOP"
+	_shop_hint_label.position = Vector2(204, 148)
+	_shop_hint_label.add_theme_font_size_override("font_size", 48)
+	_shop_hint_label.add_theme_color_override("font_color", Color("#a8dadc"))
+	_shop_hint_label.add_theme_constant_override("outline_size", 6)
+	_shop_hint_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_shop_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop_hint_label.visible = false
+	_hud_root.add_child(_shop_hint_label)
+
 	# Floating contextual prompts
+	_tile_prompt_box = HBoxContainer.new()
+	_tile_prompt_box.visible = false
+	_tile_prompt_box.add_theme_constant_override("separation", 5)
+	_tile_prompt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_tile_prompt_box)
+
 	_tile_prompt_label = _make_floating_prompt(Color("#f4d58d"))
-	_hud_root.add_child(_tile_prompt_label)
+	_tile_prompt_label.visible = true
+	_tile_prompt_box.add_child(_tile_prompt_label)
+
+	_tile_prompt_clip_icon = TextureRect.new()
+	_tile_prompt_clip_icon.texture = load("res://assets/ui/clip_icon.png")
+	_tile_prompt_clip_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tile_prompt_clip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tile_prompt_clip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tile_prompt_clip_icon.custom_minimum_size = Vector2(32, 32)
+	_tile_prompt_clip_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tile_prompt_box.add_child(_tile_prompt_clip_icon)
 
 	_shop_prompt_label = _make_floating_prompt(Color("#a8dadc"))
 	_hud_root.add_child(_shop_prompt_label)
 
-	# Bottom Slot Bar
-	var bot_bg := ColorRect.new()
-	bot_bg.color = Color(0.08, 0.1, 0.14, 0.78)
-	bot_bg.position = Vector2(0, GameData.UI_H - 36)
-	bot_bg.size = Vector2(GameData.UI_W, 36)
-	bot_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(bot_bg)
+	# Bottom Sprite Hotbar (7 slots)
+	_hotbar_name_label = Label.new()
+	_hotbar_name_label.position = Vector2(0, float(GameData.UI_H) - 136.0)
+	_hotbar_name_label.size = Vector2(GameData.UI_W, 32)
+	_hotbar_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hotbar_name_label.add_theme_font_size_override("font_size", 32)
+	_hotbar_name_label.add_theme_color_override("font_color", Color("#ffd166"))
+	_hotbar_name_label.add_theme_constant_override("outline_size", 4)
+	_hotbar_name_label.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+	_hotbar_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hotbar_name_label.visible = false
+	_hud_root.add_child(_hotbar_name_label)
 
-	_slot_bar_label = Label.new()
-	_slot_bar_label.position = Vector2(12, GameData.UI_H - 36)
-	_slot_bar_label.add_theme_font_size_override("font_size", 32)
-	_slot_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_root.add_child(_slot_bar_label)
+	_hotbar_slots.clear()
+	var slot_w := 76.0
+	var slot_h := 94.0
+	var slot_gap := 12.0
+	var total_w := float(TOTAL_SLOTS) * slot_w + float(TOTAL_SLOTS - 1) * slot_gap
+	var start_x := (float(GameData.UI_W) - total_w) * 0.5
+	var start_y := float(GameData.UI_H) - 100.0
+	var hl_tex := GameData.make_cropped_atlas("res://assets/ui/hotbar_highlight.png")
+	var clip_tex := load("res://assets/ui/clip_icon.png") as Texture2D
+
+	for i in range(TOTAL_SLOTS):
+		var slot_root := Control.new()
+		slot_root.position = Vector2(start_x + float(i) * (slot_w + slot_gap), start_y)
+		slot_root.size = Vector2(slot_w, slot_h)
+		slot_root.mouse_filter = Control.MOUSE_FILTER_STOP
+		var slot_idx := i
+		slot_root.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				selected_slot = -1 if selected_slot == slot_idx else slot_idx
+				_refresh_hud()
+		)
+		_hud_root.add_child(slot_root)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.texture = _make_cropped_atlas("res://assets/ui/hotbar/hotbar%d.png" % (i + 1))
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.position = Vector2(8, 4)
+		icon_rect.size = Vector2(60, 60)
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_root.add_child(icon_rect)
+
+		var hl_rect := TextureRect.new()
+		hl_rect.texture = hl_tex
+		hl_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		hl_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hl_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hl_rect.position = Vector2(5, -3)
+		hl_rect.size = Vector2(66, 66)
+		hl_rect.visible = false
+		hl_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_root.add_child(hl_rect)
+
+		var key_lbl := Label.new()
+		key_lbl.text = "%d" % (i + 1)
+		key_lbl.position = Vector2(6, -6)
+		key_lbl.add_theme_font_size_override("font_size", 32)
+		key_lbl.add_theme_color_override("font_color", Color("#f1faee"))
+		key_lbl.add_theme_constant_override("outline_size", 4)
+		key_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_root.add_child(key_lbl)
+
+		var cost_box := HBoxContainer.new()
+		cost_box.position = Vector2(0, 62)
+		cost_box.size = Vector2(slot_w, 32)
+		cost_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		cost_box.add_theme_constant_override("separation", 3)
+		cost_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_root.add_child(cost_box)
+
+		var cost_lbl := Label.new()
+		cost_lbl.add_theme_font_size_override("font_size", 32)
+		cost_lbl.add_theme_constant_override("outline_size", 4)
+		cost_lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.08, 0.12, 0.95))
+		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost_box.add_child(cost_lbl)
+
+		var cost_clip := TextureRect.new()
+		cost_clip.texture = clip_tex
+		cost_clip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cost_clip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cost_clip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cost_clip.custom_minimum_size = Vector2(16, 16)
+		cost_clip.visible = (i < GameData.DEFENSE_ORDER.size())
+		cost_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost_box.add_child(cost_clip)
+
+		_hotbar_slots.append({
+			"root": slot_root,
+			"hl": hl_rect,
+			"icon": icon_rect,
+			"key": key_lbl,
+			"cost": cost_lbl,
+			"cost_clip": cost_clip,
+		})
+
+	var hud_help_btn := TextureButton.new()
+	hud_help_btn.position = Vector2(944, 668)
+	hud_help_btn.size = Vector2(56, 80)
+	hud_help_btn.ignore_texture_size = true
+	hud_help_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	hud_help_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hud_help_btn.focus_mode = Control.FOCUS_NONE
+	hud_help_btn.texture_normal = load("res://assets/ui/help_1.png")
+	hud_help_btn.texture_hover = load("res://assets/ui/help_2.png")
+	hud_help_btn.texture_pressed = load("res://assets/ui/help_3.png")
+	hud_help_btn.pressed.connect(_open_help)
+	_hud_root.add_child(hud_help_btn)
 
 	# Shop UI
 	_shop_ui = ShopUI.new()
@@ -475,10 +700,27 @@ func _build_ui() -> void:
 	_menu_ui = MenuUI.new()
 	_menu_ui.start_save_requested.connect(_on_start_save_requested)
 	_menu_ui.options_closed_from_pause.connect(func() -> void: _pause_panel.visible = true)
+	_menu_ui.help_requested.connect(_open_help)
 	ui_root.add_child(_menu_ui)
 
+	# Help UI (topmost)
+	_help_ui = HelpUIScript.new()
+	_help_ui.closed.connect(_on_help_closed)
+	ui_root.add_child(_help_ui)
+
+func _open_help() -> void:
+	if not demo_mode:
+		get_tree().paused = true
+	_help_ui.open_help()
+	_update_cursor()
+
+func _on_help_closed() -> void:
+	if not demo_mode and not _pause_panel.visible and not _shop_ui.visible and phase != Phase.GAME_OVER:
+		get_tree().paused = false
+	_update_cursor()
+
 func handle_game_input(event: InputEvent) -> void:
-	if _menu_ui.visible or phase == Phase.GAME_OVER:
+	if _menu_ui.visible or (_help_ui != null and _help_ui.visible) or phase == Phase.GAME_OVER:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -625,14 +867,8 @@ func _try_place_defense(tile: Vector2i) -> void:
 
 	paperclips -= cost
 	placed_counts[def_type] = int(placed_counts.get(def_type, 0)) + 1
-	var item := DefenseItem.new()
-	item.setup(def_type, tile, int(defense_levels[def_type]))
+	var item := _create_defense_item(def_type, tile, int(defense_levels[def_type]))
 	item.purchase_cost = cost
-	item.fired_projectile.connect(_on_spawn_projectile)
-	item.repaired_target.connect(_on_repaired_target)
-	item.destroyed.connect(_on_defense_destroyed)
-	add_child(item)
-	_grid_items[tile] = item
 	_particles.spawn_burst(item.position, def["color"], 6, 12.0, 32.0, 1, 0.25)
 	_refresh_hud()
 
@@ -661,7 +897,7 @@ func _on_repaired_target(from_pos: Vector2, to_pos: Vector2, amount: float) -> v
 		_spawn_floating_number(to_pos, "+" + _format_number(amount), Color("#80ed99"))
 
 func _on_defense_destroyed(item: DefenseItem) -> void:
-	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.BARRIER else Color("#adb5bd")
+	var burst_c := Color("#f4a261") if item.type == GameData.DefenseType.ERASER_WALL else Color("#adb5bd")
 	_particles.spawn_burst(item.position, burst_c, 10, 15.0, 45.0, 2, 0.35)
 	placed_counts[item.type] = maxi(0, int(placed_counts.get(item.type, 0)) - 1)
 	_grid_items.erase(item.grid_pos)
@@ -694,12 +930,12 @@ func _start_wave() -> void:
 		if wave >= 3 and roll < 0.22:
 			_spawn_queue.append(GameData.EnemyType.SCISSORS)
 		elif wave >= 2 and roll < 0.44:
-			_spawn_queue.append(GameData.EnemyType.BINDER)
+			_spawn_queue.append(GameData.EnemyType.BOOK)
 		else:
-			_spawn_queue.append(GameData.EnemyType.DUST_BUNNY)
+			_spawn_queue.append(GameData.EnemyType.PAPER_BALL)
 
 	if wave % 5 == 0:
-		_spawn_queue.append(GameData.EnemyType.ERASER_BOSS)
+		_spawn_queue.append(GameData.EnemyType.BOARD_ERASER)
 
 	_spawn_timer = 0.4
 	_refresh_hud()
@@ -843,7 +1079,7 @@ func _clear_world_entities() -> void:
 	_glue_streams.clear()
 	_spawn_queue.clear()
 
-func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
+func _on_start_save_requested(slot_idx: int, save_data: Dictionary, is_new_save: bool = false) -> void:
 	demo_mode = false
 	_player.set_process(true)
 	Engine.time_scale = SPEED_STEPS[_speed_index]
@@ -873,14 +1109,8 @@ func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
 		var dt := int(entry.get("type", 0))
 		var tile := Vector2i(int(entry.get("col", 3)), int(entry.get("row", 2)))
 		var lv := int(entry.get("level", defense_levels.get(dt, 0)))
-		var item := DefenseItem.new()
-		item.setup(dt, tile, lv)
+		var item := _create_defense_item(dt, tile, lv)
 		item.hp = minf(item.max_hp, float(entry.get("hp", item.max_hp)))
-		item.fired_projectile.connect(_on_spawn_projectile)
-		item.repaired_target.connect(_on_repaired_target)
-		item.destroyed.connect(_on_defense_destroyed)
-		add_child(item)
-		_grid_items[tile] = item
 
 	phase = Phase.PREP
 	prep_timer = GameData.PREP_DURATION
@@ -893,6 +1123,8 @@ func _on_start_save_requested(slot_idx: int, save_data: Dictionary) -> void:
 	_hud_root.visible = true
 	_refresh_hud()
 	_update_cursor()
+	if is_new_save:
+		_open_help()
 
 func _save_current_game() -> void:
 	if demo_mode or current_slot < 0 or phase == Phase.GAME_OVER:
@@ -945,43 +1177,47 @@ func _start_demo_mode() -> void:
 	for r in range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW + 1):
 		match preset:
 			0:
-				_place_demo_item(GameData.DefenseType.RAPID, Vector2i(4, r), 2)
-				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+				_place_demo_item(GameData.DefenseType.SHARPENER, Vector2i(4, r), 2)
+				_place_demo_item(GameData.DefenseType.ERASER_WALL, Vector2i(7, r), 1)
 			1:
-				_place_demo_item(GameData.DefenseType.BALANCED, Vector2i(4, r), 1)
+				_place_demo_item(GameData.DefenseType.NEEDLE_CANNON, Vector2i(4, r), 1)
 				if r % 2 == 0:
-					_place_demo_item(GameData.DefenseType.RAPID, Vector2i(5, r), 1)
+					_place_demo_item(GameData.DefenseType.SHARPENER, Vector2i(5, r), 1)
 				else:
-					_place_demo_item(GameData.DefenseType.TRAP, Vector2i(8, r), 1)
-				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+					_place_demo_item(GameData.DefenseType.GLUE_TRAP, Vector2i(8, r), 1)
+				_place_demo_item(GameData.DefenseType.ERASER_WALL, Vector2i(7, r), 1)
 			2:
 				if r % 2 == 0:
-					_place_demo_item(GameData.DefenseType.HEAVY, Vector2i(3, r), 1)
+					_place_demo_item(GameData.DefenseType.HOLE_PUNCH, Vector2i(3, r), 1)
 				else:
-					_place_demo_item(GameData.DefenseType.BALANCED, Vector2i(3, r), 1)
-				_place_demo_item(GameData.DefenseType.RAPID, Vector2i(5, r), 1)
-				_place_demo_item(GameData.DefenseType.BARRIER, Vector2i(7, r), 1)
+					_place_demo_item(GameData.DefenseType.NEEDLE_CANNON, Vector2i(3, r), 1)
+				_place_demo_item(GameData.DefenseType.SHARPENER, Vector2i(5, r), 1)
+				_place_demo_item(GameData.DefenseType.ERASER_WALL, Vector2i(7, r), 1)
 
 	if preset == 0:
-		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 3), 1)
-		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 7), 1)
+		_place_demo_item(GameData.DefenseType.GLUE_REPAIR, Vector2i(6, 3), 1)
+		_place_demo_item(GameData.DefenseType.GLUE_REPAIR, Vector2i(6, 7), 1)
 	elif preset == 2:
-		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 4), 1)
-		_place_demo_item(GameData.DefenseType.REPAIR, Vector2i(6, 7), 1)
+		_place_demo_item(GameData.DefenseType.GLUE_REPAIR, Vector2i(6, 4), 1)
+		_place_demo_item(GameData.DefenseType.GLUE_REPAIR, Vector2i(6, 7), 1)
 
 	_demo_spawn_timer = 0.5
 	_update_cursor()
 
-func _place_demo_item(def_type: int, tile: Vector2i, lv: int) -> void:
-	if _grid_items.has(tile):
-		return
+func _create_defense_item(def_type: int, tile: Vector2i, lv: int) -> DefenseItem:
 	var item := DefenseItem.new()
 	item.setup(def_type, tile, lv)
 	item.fired_projectile.connect(_on_spawn_projectile)
 	item.repaired_target.connect(_on_repaired_target)
 	item.destroyed.connect(_on_defense_destroyed)
-	add_child(item)
+	_defense_layer.add_child(item)
 	_grid_items[tile] = item
+	return item
+
+func _place_demo_item(def_type: int, tile: Vector2i, lv: int) -> void:
+	if _grid_items.has(tile):
+		return
+	_create_defense_item(def_type, tile, lv)
 
 func _return_to_menu() -> void:
 	if phase == Phase.GAME_OVER:
@@ -1000,9 +1236,9 @@ func _process(delta: float) -> void:
 		if _demo_spawn_timer <= 0.0:
 			_demo_spawn_timer = 1.45
 			var roll := randf()
-			var etype := GameData.EnemyType.DUST_BUNNY
+			var etype := GameData.EnemyType.PAPER_BALL
 			if roll < 0.2:
-				etype = GameData.EnemyType.BINDER
+				etype = GameData.EnemyType.BOOK
 			elif roll < 0.45:
 				etype = GameData.EnemyType.SCISSORS
 			var lane := randi_range(GameData.PLAYABLE_MIN_ROW, GameData.PLAYABLE_MAX_ROW)
@@ -1062,7 +1298,7 @@ func _process(delta: float) -> void:
 
 	# Update defenses
 	for item: DefenseItem in _grid_items.values():
-		if item.type == GameData.DefenseType.REPAIR:
+		if item.type == GameData.DefenseType.GLUE_REPAIR:
 			item.update_defense(delta, false)
 			item.update_repair(delta, _grid_items)
 			continue
@@ -1128,21 +1364,37 @@ func _make_floating_prompt(text_color: Color) -> Label:
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lbl
 
-func _place_prompt_near(lbl: Label, anchor_ui: Vector2, half_target_h: float) -> void:
-	lbl.reset_size()
-	var sz := lbl.get_combined_minimum_size()
+func _place_prompt_near(ctrl: Control, anchor_ui: Vector2, half_target_h: float) -> void:
+	ctrl.reset_size()
+	var sz := ctrl.get_combined_minimum_size()
 	var x := clampf(anchor_ui.x - sz.x * 0.5, 8.0, float(GameData.UI_W) - sz.x - 8.0)
 	var above_y := anchor_ui.y - half_target_h - sz.y - 4.0
 	var y := above_y
 	if above_y < 42.0:
 		y = anchor_ui.y + half_target_h + 4.0
-	lbl.position = Vector2(x, y)
+	ctrl.position = Vector2(x, y)
 
 func _update_prompt() -> void:
 	if phase == Phase.GAME_OVER or get_tree().paused or _shop_ui.visible:
-		_tile_prompt_label.visible = false
+		_tile_prompt_box.visible = false
 		_shop_prompt_label.visible = false
+		_shop_hint_label.visible = false
 		return
+
+	if phase == Phase.PREP:
+		var elapsed := GameData.PREP_DURATION - prep_timer
+		if elapsed < 10.0:
+			_shop_hint_label.visible = true
+			_shop_hint_label.modulate.a = 1.0
+			_shop_hint_label.position.x = 204.0 + sin(float(Time.get_ticks_msec()) * 0.005) * 6.0
+		elif elapsed < 11.0:
+			_shop_hint_label.visible = true
+			_shop_hint_label.modulate.a = clampf(1.0 - (elapsed - 10.0), 0.0, 1.0)
+			_shop_hint_label.position.x = 204.0 + sin(float(Time.get_ticks_msec()) * 0.005) * 6.0
+		else:
+			_shop_hint_label.visible = false
+	else:
+		_shop_hint_label.visible = false
 
 	# Shop prompt above/below player
 	if _player.is_in_shop_zone():
@@ -1166,21 +1418,25 @@ func _update_prompt() -> void:
 				var def_type: int = GameData.DEFENSE_ORDER[selected_slot]
 				var cost := get_place_cost(def_type)
 				if paperclips >= cost:
-					tile_text = "(F) Place (%d)" % cost
+					tile_text = "(F) Place %d" % cost
 				else:
 					tile_text = "Need %d" % cost
 
 	if tile_text != "":
 		_tile_prompt_label.text = tile_text
-		_tile_prompt_label.visible = true
+		_tile_prompt_box.visible = true
 		var tile_center_ui := GameData.tile_to_world_center(tile.x, tile.y) * GameData.UI_SCALE
-		_place_prompt_near(_tile_prompt_label, tile_center_ui, float(GameData.TILE_SIZE) * 0.5 * GameData.UI_SCALE)
+		_place_prompt_near(_tile_prompt_box, tile_center_ui, float(GameData.TILE_SIZE) * 0.5 * GameData.UI_SCALE)
 	else:
-		_tile_prompt_label.visible = false
+		_tile_prompt_box.visible = false
+
+func _make_cropped_atlas(tex_path: String) -> Texture2D:
+	return GameData.make_cropped_atlas(tex_path)
 
 func _refresh_hud() -> void:
-	var phase_str := "PREP" if phase == Phase.PREP else "WAVE %d" % wave
-	_hud_label.text = "HP:%d  Clips:%d  W%d  %s" % [base_hp, paperclips, wave, phase_str]
+	_hp_label.text = "%d" % base_hp
+	_clips_label.text = "%d" % paperclips
+	_hud_label.text = "WAVE %d" % wave
 	_score_label.text = "Score: %d" % score
 
 	if phase == Phase.PREP:
@@ -1195,15 +1451,41 @@ func _refresh_hud() -> void:
 	else:
 		_enemies_left_label.visible = false
 
-	var parts: PackedStringArray = []
-	for i in range(GameData.DEFENSE_ORDER.size()):
-		var dt: int = GameData.DEFENSE_ORDER[i]
-		var def: Dictionary = GameData.DEFENSE_DEFS[dt]
-		var prefix := ">" if i == selected_slot else ""
-		parts.append("%s%d:%s(%d)" % [prefix, i + 1, def["short"], get_place_cost(dt)])
-	var sell_prefix := ">" if selected_slot == SLOT_DESTROY else ""
-	parts.append("%s7:SELL" % sell_prefix)
-	_slot_bar_label.text = " ".join(parts)
+	if selected_slot >= 0 and selected_slot < GameData.DEFENSE_ORDER.size():
+		var sel_dt: int = GameData.DEFENSE_ORDER[selected_slot]
+		_hotbar_name_label.text = str(GameData.DEFENSE_DEFS[sel_dt]["name"])
+		_hotbar_name_label.visible = true
+	elif selected_slot == SLOT_DESTROY:
+		_hotbar_name_label.text = "Sell Defense"
+		_hotbar_name_label.visible = true
+	else:
+		_hotbar_name_label.visible = false
+
+	for i in range(_hotbar_slots.size()):
+		var slot: Dictionary = _hotbar_slots[i]
+		var slot_root: Control = slot["root"]
+		var hl_rect: TextureRect = slot["hl"]
+		var icon_rect: TextureRect = slot["icon"]
+		var key_lbl: Label = slot["key"]
+		var cost_lbl: Label = slot["cost"]
+		var is_sel := (i == selected_slot)
+
+		slot_root.z_index = 2 if is_sel else 0
+		hl_rect.visible = is_sel
+		icon_rect.position.y = 0.0 if is_sel else 4.0
+		key_lbl.position.y = -10.0 if is_sel else -6.0
+
+		if i < GameData.DEFENSE_ORDER.size():
+			var dt: int = GameData.DEFENSE_ORDER[i]
+			var cost := get_place_cost(dt)
+			var affordable := paperclips >= cost
+			cost_lbl.text = "%d" % cost
+			cost_lbl.add_theme_color_override("font_color", Color("#ffd166") if is_sel else (Color("#f1faee") if affordable else Color("#e63946")))
+			icon_rect.modulate = Color.WHITE if (affordable or is_sel) else Color(0.6, 0.6, 0.6, 0.9)
+		else:
+			cost_lbl.text = "SELL"
+			cost_lbl.add_theme_color_override("font_color", Color("#ffd166") if is_sel else Color("#ffb703"))
+			icon_rect.modulate = Color.WHITE
 
 func _draw() -> void:
 	var ts := GameData.TILE_SIZE
@@ -1271,8 +1553,8 @@ func _draw() -> void:
 				var cost := get_place_cost(def_type)
 				var can_place := not _grid_items.has(tile) and paperclips >= cost
 				tint = Color(1.0, 1.0, 1.0, 0.68) if can_place else Color(1.0, 0.3, 0.3, 0.68)
-				if def_type == GameData.DefenseType.REPAIR:
-					var r := 1 + int(floor(float(defense_levels.get(GameData.DefenseType.REPAIR, 0)) / 10.0))
+				if def_type == GameData.DefenseType.GLUE_REPAIR:
+					var r := 1 + int(floor(float(defense_levels.get(GameData.DefenseType.GLUE_REPAIR, 0)) / 10.0))
 					var rx := (tile.x - r) * ts
 					var ry := (tile.y - r) * ts
 					var rw := (2 * r + 1) * ts

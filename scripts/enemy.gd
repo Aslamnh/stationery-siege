@@ -5,7 +5,7 @@ signal died(enemy: Enemy)
 signal reached_base(enemy: Enemy, base_damage: int)
 signal damaged(world_pos: Vector2, amount: float)
 
-var type: int = GameData.EnemyType.DUST_BUNNY
+var type: int = GameData.EnemyType.PAPER_BALL
 var hp: float = 14.0
 var max_hp: float = 14.0
 var base_speed: float = 20.0
@@ -27,6 +27,7 @@ var _hit_flash: float = 0.0
 var _hit_scale: Vector2 = Vector2.ONE
 var _anim_time: float = 0.0
 var _trap_tick: float = 0.0
+var _sprite: Sprite2D
 
 func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData.Difficulty.NORMAL) -> void:
 	type = p_type
@@ -46,13 +47,13 @@ func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData
 
 	if p_difficulty == GameData.Difficulty.HARD:
 		match type:
-			GameData.EnemyType.DUST_BUNNY:
+			GameData.EnemyType.PAPER_BALL:
 				base_speed *= 1.0 + 0.05 * float(tier)
 			GameData.EnemyType.SCISSORS:
 				base_speed *= 1.12 + 0.14 * float(tier)
-			GameData.EnemyType.BINDER:
+			GameData.EnemyType.BOOK:
 				knockback_resist = clampf(0.25 + 0.15 * float(tier), 0.0, 0.90)
-			GameData.EnemyType.ERASER_BOSS:
+			GameData.EnemyType.BOARD_ERASER:
 				base_speed *= 1.0 + 0.06 * float(tier)
 				knockback_resist = clampf(0.50 + 0.15 * float(tier), 0.0, 0.95)
 
@@ -90,6 +91,27 @@ func setup(p_type: int, p_lane: int, wave_num: int, p_difficulty: int = GameData
 
 	var center_y := (float(lane_start) + float(lane_count) * 0.5) * GameData.TILE_SIZE
 	position = Vector2(float(GameData.VIEWPORT_W) + 10.0, center_y)
+	_setup_sprite()
+
+func _setup_sprite() -> void:
+	if _sprite == null:
+		_sprite = Sprite2D.new()
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(_sprite)
+	var tex_path := "res://assets/objects/enemy1-paper-ball.png"
+	match type:
+		GameData.EnemyType.PAPER_BALL:
+			tex_path = "res://assets/objects/enemy1-paper-ball.png"
+		GameData.EnemyType.SCISSORS:
+			tex_path = "res://assets/objects/enemy2-scissors.png"
+		GameData.EnemyType.BOOK:
+			tex_path = "res://assets/objects/enemy3-book.png"
+		GameData.EnemyType.BOARD_ERASER:
+			tex_path = "res://assets/objects/enemy4-board-eraser.png"
+	_sprite.texture = load(tex_path)
+	_sprite.scale = Vector2.ONE
+	_sprite.position = Vector2.ZERO
+	_sprite.modulate = Color.WHITE
 
 func occupies_lane(lane: int) -> bool:
 	return lane >= lane_start and lane < lane_start + lane_count
@@ -139,7 +161,7 @@ func update_enemy(delta: float, blocking_defenses: Array, floor_traps: Array) ->
 	# Blocked by defense item -> stop and attack
 	if not blocking_defenses.is_empty():
 		var target: DefenseItem = blocking_defenses[0]
-		var mult := barrier_mult if target.type == GameData.DefenseType.BARRIER else 1.0
+		var mult := barrier_mult if target.type == GameData.DefenseType.ERASER_WALL else 1.0
 		target.take_damage(dps * mult * delta)
 	else:
 		var spd := base_speed * _slow_factor
@@ -148,14 +170,20 @@ func update_enemy(delta: float, blocking_defenses: Array, floor_traps: Array) ->
 			reached_base.emit(self, base_damage)
 			return
 
+	if _sprite != null:
+		_sprite.scale = _hit_scale
+		var bob_amp := 0.6 if type == GameData.EnemyType.BOARD_ERASER else 1.0
+		_sprite.position.y = -absf(sin(_anim_time * 7.5)) * bob_amp
+		if _hit_flash > 0.0:
+			_sprite.modulate = Color(2.5, 2.5, 2.5, 1.0)
+		elif _slow_factor < 1.0:
+			_sprite.modulate = Color(0.75, 0.92, 1.0, 1.0)
+		else:
+			_sprite.modulate = Color.WHITE
+
 	queue_redraw()
 
 func _draw() -> void:
-	# Semi-transparent elliptical shadow
-	var shadow_y := body_size.y * 0.48
-	draw_set_transform(Vector2(0, shadow_y), 0.0, Vector2(1.2, 0.5))
-	draw_circle(Vector2.ZERO, body_size.x * 0.45, Color(0.0, 0.0, 0.0, 0.28))
-
 	# Hard Mode Elite Aura ring
 	if trait_type != GameData.EnemyTrait.NONE:
 		var aura_c: Color = GameData.TRAIT_COLORS.get(trait_type, Color.WHITE)
@@ -165,47 +193,8 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, r, Color(aura_c.r, aura_c.g, aura_c.b, 0.22))
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 16, Color(aura_c.r, aura_c.g, aura_c.b, 0.85), 1.0)
 
-	draw_set_transform(Vector2.ZERO, 0.0, _hit_scale)
-
-	var flash := _hit_flash > 0.0
-
-	match type:
-		GameData.EnemyType.DUST_BUNNY:
-			var c := Color.WHITE if flash else Color("#d8d2c5")
-			var c2 := Color.WHITE if flash else Color("#b5ada0")
-			draw_circle(Vector2(-1.5, 0.5), 3.0, c2)
-			draw_circle(Vector2(1.5, 0.5), 2.8, c)
-			draw_circle(Vector2(0, -1.5), 3.0, c)
-			draw_rect(Rect2(-2.0, -1.0, 1.0, 1.0), Color("#2b2d42"))
-		GameData.EnemyType.BINDER:
-			var c := Color.WHITE if flash else Color("#457b9d")
-			draw_rect(Rect2(-6, -6.5, 12, 13), c)
-			draw_rect(Rect2(-4, -5.5, 8, 11), Color.WHITE if flash else Color("#1d3557"))
-			# Silver binder clip on top
-			draw_rect(Rect2(-3, -8, 6, 2.5), Color.WHITE if flash else Color("#ced4da"))
-		GameData.EnemyType.SCISSORS:
-			var open := absf(sin(_anim_time * 7.5)) * 0.45
-			var blade_c := Color.WHITE if flash else Color("#ced4da")
-			var handle_c := Color.WHITE if flash else Color("#e63946")
-			# Top blade
-			draw_set_transform(Vector2(2, 0), open, _hit_scale)
-			draw_line(Vector2(0, 0), Vector2(-7, -1), blade_c, 1.8)
-			draw_set_transform(Vector2(2, 0), -open, _hit_scale)
-			draw_line(Vector2(0, 0), Vector2(-7, 1), blade_c, 1.8)
-			draw_set_transform(Vector2.ZERO, 0.0, _hit_scale)
-			draw_circle(Vector2(3.5, -2.2), 2.0, handle_c)
-			draw_circle(Vector2(3.5, 2.2), 2.0, handle_c)
-		GameData.EnemyType.ERASER_BOSS:
-			var wood_c := Color.WHITE if flash else Color("#bc6c25")
-			var felt_c := Color.WHITE if flash else Color("#4a4e69")
-			draw_rect(Rect2(-11, -14, 22, 28), wood_c)
-			draw_rect(Rect2(-11, -14, 6, 28), felt_c)
-			draw_rect(Rect2(-3, -10, 11, 20), Color.WHITE if flash else Color("#dda15e"))
-
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
 	# HP bar when damaged or Boss
-	if hp < max_hp or type == GameData.EnemyType.ERASER_BOSS:
+	if hp < max_hp or type == GameData.EnemyType.BOARD_ERASER:
 		var bw := body_size.x + 2.0
 		var ratio := clampf(hp / max_hp, 0.0, 1.0)
 		draw_rect(Rect2(-bw * 0.5, -body_size.y * 0.5 - 3.5, bw, 1.5), Color(0, 0, 0, 0.65))

@@ -5,12 +5,16 @@ signal upgrade_requested(upgrade_id: String)
 signal closed()
 
 var _buttons: Dictionary = {}
+var _btn_contents: Dictionary = {}
 var _panel: PanelContainer
 var _stats_panel: PanelContainer
 var _clips_label: Label
 var _barrel_label: Label
 var _stats_title: Label
+var _place_cost_row: HBoxContainer
+var _place_cost_label: Label
 var _stats_body: Label
+var _clip_tex: Texture2D
 
 var _hovered_id: String = ""
 var _state: Dictionary = {}
@@ -19,6 +23,7 @@ func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_clip_tex = load("res://assets/ui/clip_icon.png")
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.0, 0.0, 0.0, 0.62)
@@ -48,11 +53,23 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
+	var clips_box := HBoxContainer.new()
+	clips_box.add_theme_constant_override("separation", 6)
+	header.add_child(clips_box)
+
 	_clips_label = Label.new()
-	_clips_label.text = "Clips: 0"
+	_clips_label.text = "0"
 	_clips_label.add_theme_font_size_override("font_size", 32)
 	_clips_label.add_theme_color_override("font_color", Color("#a8dadc"))
-	header.add_child(_clips_label)
+	clips_box.add_child(_clips_label)
+
+	var header_clip_icon := TextureRect.new()
+	header_clip_icon.texture = _clip_tex
+	header_clip_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	header_clip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header_clip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header_clip_icon.custom_minimum_size = Vector2(32, 32)
+	clips_box.add_child(header_clip_icon)
 
 	var close_btn := _make_btn("X", func() -> void:
 		closed.emit()
@@ -93,6 +110,24 @@ func _ready() -> void:
 	_stats_title.add_theme_color_override("font_color", Color("#a8dadc"))
 	stats_vbox.add_child(_stats_title)
 
+	_place_cost_row = HBoxContainer.new()
+	_place_cost_row.visible = false
+	_place_cost_row.add_theme_constant_override("separation", 6)
+	stats_vbox.add_child(_place_cost_row)
+
+	_place_cost_label = Label.new()
+	_place_cost_label.add_theme_font_size_override("font_size", 32)
+	_place_cost_label.add_theme_color_override("font_color", Color("#f1faee"))
+	_place_cost_row.add_child(_place_cost_label)
+
+	var place_clip_icon := TextureRect.new()
+	place_clip_icon.texture = _clip_tex
+	place_clip_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	place_clip_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	place_clip_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	place_clip_icon.custom_minimum_size = Vector2(32, 32)
+	_place_cost_row.add_child(place_clip_icon)
+
 	_stats_body = Label.new()
 	_stats_body.text = ""
 	_stats_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,14 +155,38 @@ func _add_upgrade_row(parent: VBoxContainer, id: String, label_text: String) -> 
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(lbl)
 
-	var btn := _make_btn("Lv 0 | 10", func() -> void:
+	var btn := _make_btn("", func() -> void:
 		upgrade_requested.emit(id)
 	)
-	btn.custom_minimum_size = Vector2(180, 34)
-	btn.pivot_offset = Vector2(90, 17)
+	btn.custom_minimum_size = Vector2(200, 34)
+	btn.pivot_offset = Vector2(100, 17)
 	btn.mouse_entered.connect(func() -> void: _set_hovered(id))
 	row.add_child(btn)
+
+	var btn_hbox := HBoxContainer.new()
+	btn_hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	btn_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_hbox.add_theme_constant_override("separation", 6)
+	btn_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(btn_hbox)
+
+	var btn_lbl := Label.new()
+	btn_lbl.text = "Lv 0 | 10"
+	btn_lbl.add_theme_font_size_override("font_size", 32)
+	btn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_hbox.add_child(btn_lbl)
+
+	var btn_clip := TextureRect.new()
+	btn_clip.texture = _clip_tex
+	btn_clip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_clip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	btn_clip.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	btn_clip.custom_minimum_size = Vector2(32, 32)
+	btn_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_hbox.add_child(btn_clip)
+
 	_buttons[id] = btn
+	_btn_contents[id] = {"lbl": btn_lbl, "icon": btn_clip}
 
 func _make_btn(text: String, on_press: Callable) -> Button:
 	var btn := Button.new()
@@ -164,7 +223,7 @@ func refresh(
 		"place_costs": place_costs.duplicate(),
 	}
 
-	_clips_label.text = "Clips: %d " % paperclips
+	_clips_label.text = "%d" % paperclips
 	var total_lv := vel_lv + dmg_lv
 	var next_split := (int(floor(float(total_lv) / 10.0)) + 1) * 10
 	_barrel_label.text = "Barrels: %d  (Next +1 at Pencil Lv %d)" % [barrels, next_split]
@@ -182,8 +241,15 @@ func refresh(
 
 func _update_btn(id: String, lv: int, cost: int, paperclips: int) -> void:
 	var btn: Button = _buttons[id]
-	btn.text = "Lv %d | %d" % [lv, cost]
-	btn.disabled = paperclips < cost
+	var content: Dictionary = _btn_contents[id]
+	var btn_lbl: Label = content["lbl"]
+	var btn_icon: TextureRect = content["icon"]
+	var affordable := paperclips >= cost
+	btn.disabled = not affordable
+	btn_lbl.text = "Lv %d | %d" % [lv, cost]
+	var c := Color.WHITE if affordable else Color(0.55, 0.55, 0.55, 0.8)
+	btn_lbl.modulate = c
+	btn_icon.modulate = c
 
 func _update_stats_panel() -> void:
 	if _state.is_empty():
@@ -199,6 +265,7 @@ func _update_stats_panel() -> void:
 	var cur_dps := cur_dmg * cur_rate * float(barrels)
 
 	if _hovered_id == "pencil_vel":
+		_place_cost_row.visible = false
 		var next_rate := 2.2 + (vel_lv + 1) * 0.25
 		var next_spd := 165.0 + (vel_lv + 1) * 14.0
 		var next_barrels := 1 + int(floor(float(vel_lv + 1 + dmg_lv) / 10.0))
@@ -215,6 +282,7 @@ func _update_stats_panel() -> void:
 		return
 
 	if _hovered_id == "pencil_dmg":
+		_place_cost_row.visible = false
 		var next_dmg := 12.0 + (dmg_lv + 1) * 3.5
 		var next_barrels := 1 + int(floor(float(vel_lv + dmg_lv + 1) / 10.0))
 		var next_dps := next_dmg * cur_rate * float(next_barrels)
@@ -241,17 +309,17 @@ func _update_stats_panel() -> void:
 		var hp_nxt := float(def["hp"]) * (1.0 + 0.18 * (lv + 1))
 
 		_stats_title.text = str(def["name"]).to_upper()
+		_place_cost_row.visible = true
+		_place_cost_label.text = "Level: %d -> %d   Cost: %d" % [lv, lv + 1, place_cost]
 
-		if def_type == GameData.DefenseType.BARRIER:
+		if def_type == GameData.DefenseType.ERASER_WALL:
 			hp_cur *= pow(1.20, int(floor(float(lv) / 10.0)))
 			hp_nxt *= pow(1.20, int(floor(float(lv + 1) / 10.0)))
 			_stats_body.text = (
-				"Level: %d -> %d\n" +
-				"Place Cost: %d Clips\n\n" +
 				"Barrier HP:\n  %d -> %d\n\n" +
 				"Role:\n  Blocks enemy lane\n  +20%% HP / 10 lv"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt))]
-		elif def_type == GameData.DefenseType.TRAP:
+			) % [int(round(hp_cur)), int(round(hp_nxt))]
+		elif def_type == GameData.DefenseType.GLUE_TRAP:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
@@ -261,16 +329,14 @@ func _update_stats_panel() -> void:
 			var slow_cur := int(round(minf(80.0, 30.0 + 5.0 * float(int(floor(float(lv) / 5.0))))))
 			var slow_nxt := int(round(minf(80.0, 30.0 + 5.0 * float(int(floor(float(lv + 1) / 5.0))))))
 			_stats_body.text = (
-				"Level: %d -> %d\n" +
-				"Place Cost: %d Clips\n\n" +
 				"Durability: %d -> %d\n" +
 				"Tick Dmg: %.1f -> %.1f\n" +
 				"Tick Rate: %.2f -> %.2f/s\n" +
 				"DPS: %.1f -> %.1f\n" +
 				"Slow: %d%% -> %d%%\n\n" +
 				"Role:\n  Floor trap: slows &\n  +5%% slow / 5 lv"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_cur, slow_nxt]
-		elif def_type == GameData.DefenseType.REPAIR:
+			) % [int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, slow_cur, slow_nxt]
+		elif def_type == GameData.DefenseType.GLUE_REPAIR:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var heal_cur := float(def["heal"]) * (1.0 + 0.22 * lv)
@@ -282,8 +348,6 @@ func _update_stats_panel() -> void:
 			var tgt_cur := 1 + int(floor(float(lv) / 10.0))
 			var tgt_nxt := 1 + int(floor(float(lv + 1) / 10.0))
 			_stats_body.text = (
-				"Level: %d -> %d\n" +
-				"Place Cost: %d Clips\n\n" +
 				"Tower HP: %d -> %d\n" +
 				"Heal/Tick: %.1f -> %.1f\n" +
 				"Tick Rate: %.2f -> %.2f/s\n" +
@@ -291,47 +355,46 @@ func _update_stats_panel() -> void:
 				"Targets: %d -> %d\n" +
 				"Radius: %dx%d -> %dx%d\n\n" +
 				"Role:\n  Repairs lowest-HP building\n  +1 target & radius / 10 lv"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), heal_cur, heal_nxt, rate_cur, rate_nxt, hps_cur, hps_nxt, tgt_cur, tgt_nxt, r_cur, r_cur, r_nxt, r_nxt]
+			) % [int(round(hp_cur)), int(round(hp_nxt)), heal_cur, heal_nxt, rate_cur, rate_nxt, hps_cur, hps_nxt, tgt_cur, tgt_nxt, r_cur, r_cur, r_nxt, r_nxt]
 		else:
 			var rate_cur := float(def["fire_rate"]) * (1.0 + 0.06 * lv)
 			var rate_nxt := float(def["fire_rate"]) * (1.0 + 0.06 * (lv + 1))
 			var dmg_cur := float(def["damage"]) * (1.0 + 0.22 * lv)
 			var dmg_nxt := float(def["damage"]) * (1.0 + 0.22 * (lv + 1))
-			if def_type == GameData.DefenseType.BALANCED:
+			if def_type == GameData.DefenseType.NEEDLE_CANNON:
 				dmg_cur *= pow(1.45, int(floor(float(lv) / 10.0)))
 				dmg_nxt *= pow(1.45, int(floor(float(lv + 1) / 10.0)))
-			var proj_cur := 1 + int(floor(float(lv) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
-			var proj_nxt := 1 + int(floor(float(lv + 1) / 10.0)) if def_type == GameData.DefenseType.RAPID else 1
+			var proj_cur := 1 + int(floor(float(lv) / 10.0)) if def_type == GameData.DefenseType.SHARPENER else 1
+			var proj_nxt := 1 + int(floor(float(lv + 1) / 10.0)) if def_type == GameData.DefenseType.SHARPENER else 1
 			var dps_cur := dmg_cur * rate_cur * float(proj_cur)
 			var dps_nxt := dmg_nxt * rate_nxt * float(proj_nxt)
 			var spd := int(def.get("proj_speed", 100))
 			var extra_line := ""
 			var role_text := ""
-			if def_type == GameData.DefenseType.RAPID:
+			if def_type == GameData.DefenseType.SHARPENER:
 				extra_line = "\nProjectiles: %d -> %d" % [proj_cur, proj_nxt]
 				role_text = "\n\nRole:\n  Rapid-fire swarmer killer\n  +1 proj every 10 levels"
-			elif def_type == GameData.DefenseType.BALANCED:
+			elif def_type == GameData.DefenseType.NEEDLE_CANNON:
 				var pierce_cur := int(def.get("pierce", 2)) + int(floor(float(lv) / 5.0))
 				var pierce_nxt := int(def.get("pierce", 2)) + int(floor(float(lv + 1) / 5.0))
 				extra_line = "\nPierce: %d -> %d" % [pierce_cur, pierce_nxt]
 				role_text = "\n\nRole:\n  Piercing all-rounder\n  +1 pierce / 5 lv\n  +45% dmg / 10 lv"
-			elif def_type == GameData.DefenseType.HEAVY:
+			elif def_type == GameData.DefenseType.HOLE_PUNCH:
 				var kb_cur := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv) / 5.0))) * 4.0))
 				var kb_nxt := int(round(float(def.get("knockback", 10.0)) + float(int(floor(float(lv + 1) / 5.0))) * 4.0))
 				extra_line = "\nKnockback: %d -> %d px" % [kb_cur, kb_nxt]
 				role_text = "\n\nRole:\n  Heavy tank/boss breaker\n  +knockback every 5 levels"
 			_stats_body.text = (
-				"Level: %d -> %d\n" +
-				"Place Cost: %d Clips\n\n" +
 				"Sentry HP: %d -> %d\n" +
 				"Damage: %.1f -> %.1f\n" +
 				"Fire Rate: %.2f -> %.2f/s\n" +
 				"DPS: %.1f -> %.1f\n" +
 				"Proj Speed: %d px/s%s%s"
-			) % [lv, lv + 1, place_cost, int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, spd, extra_line, role_text]
+			) % [int(round(hp_cur)), int(round(hp_nxt)), dmg_cur, dmg_nxt, rate_cur, rate_nxt, dps_cur, dps_nxt, spd, extra_line, role_text]
 		return
 
 	# Default overview
+	_place_cost_row.visible = false
 	_stats_title.text = "CURRENT WEAPON"
 	_stats_body.text = (
 		"Mechanical Pencil:\n" +
