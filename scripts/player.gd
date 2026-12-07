@@ -131,7 +131,13 @@ func _process(delta: float) -> void:
 	if _body_sprite.animation != target_anim:
 		_body_sprite.play(target_anim)
 
+	if is_moving and absf(move_dir.x) > 0.01 and (move_dir.x * cos(aim_angle)) < -0.05:
+		_body_sprite.speed_scale = -1.0
+	else:
+		_body_sprite.speed_scale = 1.0
+
 	var aim_dir := Vector2(cos(aim_angle), sin(aim_angle))
+	_weapon_sprite.z_index = -1 if sin(aim_angle) < 0.0 else 1
 	_weapon_sprite.rotation = aim_angle
 	_weapon_sprite.flip_v = facing_left
 	_weapon_sprite.position = -aim_dir * _recoil
