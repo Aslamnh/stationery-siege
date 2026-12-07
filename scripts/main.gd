@@ -65,6 +65,7 @@ var _tex_border_box: Texture2D
 var _tex_tile_floor: Texture2D
 var _tex_tile_top_shadow: Texture2D
 var _tex_place_hl: Texture2D
+var _bottom_border_layer: Node2D
 
 func _ready() -> void:
 	for dt in GameData.DEFENSE_ORDER:
@@ -86,6 +87,12 @@ func _ready() -> void:
 	_tex_tile_floor = load("res://assets/env/tile_floor.png")
 	_tex_tile_top_shadow = load("res://assets/env/tile_top_shadow.png")
 	_tex_place_hl = load("res://assets/env/placement_highlight.png")
+
+	_bottom_border_layer = Node2D.new()
+	_bottom_border_layer.z_index = 8
+	_bottom_border_layer.draw.connect(_draw_bottom_border)
+	add_child(_bottom_border_layer)
+	_bottom_border_layer.queue_redraw()
 
 	_crosshair_tex = _create_crosshair_texture()
 	_build_ui()
@@ -1234,10 +1241,8 @@ func _draw() -> void:
 		var y := r * ts
 		draw_line(Vector2(GameData.BUILD_MIN_COL * ts, y), Vector2(GameData.VIEWPORT_W, y), Color(0, 0, 0, 0.08), 1.0)
 
-	# Top 2 rows & Bottom 2 rows 16x22 border boxes (6px top overhang)
-	for r in range(GameData.GRID_ROWS):
-		if GameData.is_playable_row(r):
-			continue
+	# Top 2 rows 16x22 border boxes (bottom 2 rows are drawn on _bottom_border_layer at z_index 8)
+	for r in range(GameData.PLAYABLE_MIN_ROW):
 		var by := r * ts - 6
 		for c in range(GameData.GRID_COLS):
 			var bx := c * ts
@@ -1275,3 +1280,14 @@ func _draw() -> void:
 				draw_texture_rect(_tex_place_hl, tile_rect, false, tint)
 			else:
 				draw_rect(tile_rect, tint)
+
+func _draw_bottom_border() -> void:
+	var ts := GameData.TILE_SIZE
+	for r in range(GameData.PLAYABLE_MAX_ROW + 1, GameData.GRID_ROWS):
+		var by := r * ts - 6
+		for c in range(GameData.GRID_COLS):
+			var bx := c * ts
+			if _tex_border_box != null:
+				_bottom_border_layer.draw_texture_rect(_tex_border_box, Rect2(bx, by, 16, 22), false)
+			else:
+				_bottom_border_layer.draw_rect(Rect2(bx, r * ts, ts, ts), Color("#5c4033"))
